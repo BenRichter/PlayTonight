@@ -2,12 +2,13 @@
 import {
   FEEDBACK_DECAY,
   MOOD_GENRES,
+  RECENCY_DAYS,
   MOOD_THEMES,
   REQUIRES_VERIFIED_FIT,
   TIME_BUDGET_MINUTES,
   WEIGHTS,
 } from './config';
-import { deriveSignals, type Signals } from './signals';
+import { deriveSignals, familiarityTier, type Signals } from './signals';
 import type {
   Answers,
   CaveatCode,
@@ -139,14 +140,31 @@ function evaluate(
   const reasons: Reason[] = [];
   const caveats: CaveatCode[] = [];
 
-  if (facts.playedBefore?.value) {
-    const w = WEIGHTS.familiarity[effort];
+  // Familiarity: how much you've played, and how long ago. Facts from Steam only.
+  const minutes = facts.minutesPlayed?.value ?? 0;
+  const tier = familiarityTier(minutes);
+  const daysSince =
+    now !== undefined && facts.lastPlayedAt
+      ? Math.max(0, Math.floor((now / 1000 - facts.lastPlayedAt.value) / 86_400))
+      : null;
+  if (tier) {
+    let w: number = WEIGHTS.familiarity[tier][effort];
     if (w > 0) {
+      const stale = daysSince !== null && daysSince > RECENCY_DAYS.stale && !facts.playedRecently?.value;
+      if (stale) {
+        w *= WEIGHTS.staleFamiliarity;
+        caveats.push('long_break');
+      }
       score += w;
-      reasons.push({ code: 'played_before' });
-      if (facts.playedRecently?.value) {
+      reasons.push({ code: 'played_before', detail: String(minutes) });
+      const dateIsRecent = daysSince !== null && daysSince <= RECENCY_DAYS.recent;
+      if (dateIsRecent || facts.playedRecently?.value) {
         score += WEIGHTS.recentPlay[effort];
-        reasons.push({ code: 'played_recently' });
+        // Steam's two-week playtime wins over an older (stale) date.
+        reasons.push({ code: 'played_recently', detail: dateIsRecent ? String(daysSince) : undefined });
+      } else if (daysSince !== null && daysSince <= RECENCY_DAYS.warm) {
+        score += WEIGHTS.recentPlay[effort] / 2;
+        reasons.push({ code: 'played_recently', detail: String(daysSince) });
       }
     }
   }

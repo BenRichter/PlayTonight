@@ -138,7 +138,7 @@ Import status, sync and hidden games live under **Library & settings**, not on t
 
 | Kind | Examples | Source | How it's used |
 | --- | --- | --- | --- |
-| **Known fact** | Owned, total playtime, played in last 2 weeks | Steam | Familiarity (a *weak* boost, only for low/some effort) |
+| **Known fact** | Owned, total playtime, played in last 2 weeks, last played date | Steam | Familiarity by tier (tried < 2 h, familiar 2–20 h, veteran ≥ 20 h; a *weak* boost, only for low/some effort), a recency boost (≤ 14 days full, ≤ 90 days half) and a smaller familiarity boost after more than a year away |
 | **Known fact** | Installed (fully installed per local manifest) | Steam client files | Card hint; optional “only installed” filter |
 | **Known fact** | Lists single-player / co-op / multiplayer | IGDB game modes | Hard requirement for “Play with someone” |
 | **Known fact** | Easy to stop, minimum session length, good fit for a time slot | **You** (one-tap facts, feedback) | Verifies short/interruptible fits; excludes too-long sessions |

@@ -7,6 +7,8 @@ export function game(opts: {
   title?: string;
   playtime?: number | null;
   recent?: number | null;
+  /** Unix seconds. */
+  lastPlayed?: number | null;
   genres?: string[];
   themes?: string[];
   modes?: PlayMode[];
@@ -23,7 +25,7 @@ export function game(opts: {
       title: opts.title ?? `Game ${appId}`,
       playtimeForever: opts.playtime === undefined ? 0 : opts.playtime,
       playtime2Weeks: opts.recent === undefined ? null : opts.recent,
-      lastPlayedAt: null,
+      lastPlayedAt: opts.lastPlayed ?? null,
       lastImportedAt: '2026-01-01T00:00:00Z',
     },
     metadata:

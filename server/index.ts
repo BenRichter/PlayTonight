@@ -31,7 +31,7 @@ const api = createApi({
   store,
   worker,
   credentials,
-  demoLibrary: new FixtureLibraryProvider(join(root, 'fixtures', 'demo-owned-games.json')),
+  demoLibrary: new FixtureLibraryProvider(join(root, 'fixtures', 'demo-owned-games.json'), () => new Date()),
   demoMetadata: new FixtureMetadataProvider(join(root, 'fixtures', 'demo-igdb.json')),
   installSource: new SteamClientInstallSource(),
   demoInstall: new FixtureInstallSource(

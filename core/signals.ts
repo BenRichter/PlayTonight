@@ -1,7 +1,19 @@
 // Pure derivation of recommendation signals from stored data.
 // Separates known facts (Steam, provider metadata, things the user told us),
 // inferred hints (genre/theme), and explicit unknowns.
+import { FAMILIARITY_HOURS } from './config';
 import type { EnrichmentStatus, GameRecord, PlayMode, TimeAnswer } from './types';
+
+export type FamiliarityTier = 'tried' | 'familiar' | 'veteran';
+
+/** Tier from total minutes played; null for unplayed. */
+export function familiarityTier(minutes: number): FamiliarityTier | null {
+  if (minutes <= 0) return null;
+  const hours = minutes / 60;
+  if (hours >= FAMILIARITY_HOURS.veteran) return 'veteran';
+  if (hours >= FAMILIARITY_HOURS.familiar) return 'familiar';
+  return 'tried';
+}
 
 export type Source = 'steam' | 'metadata' | 'you';
 
@@ -16,6 +28,10 @@ export interface Signals {
   facts: {
     playedBefore: Known<boolean> | null;
     playedRecently: Known<boolean> | null;
+    /** Total minutes played, from Steam. */
+    minutesPlayed: Known<number> | null;
+    /** Unix seconds, from Steam. */
+    lastPlayedAt: Known<number> | null;
     modes: Known<PlayMode[]> | null;
     easyToStop: Known<boolean> | null;
     minSessionMinutes: Known<number> | null;
@@ -35,6 +51,11 @@ export function deriveSignals(rec: GameRecord): Signals {
     game.playtimeForever === null ? null : { value: game.playtimeForever > 0, source: 'steam' };
   const playedRecently: Known<boolean> | null =
     game.playtime2Weeks === null ? null : { value: game.playtime2Weeks > 0, source: 'steam' };
+
+  const minutesPlayed: Known<number> | null =
+    game.playtimeForever === null ? null : { value: game.playtimeForever, source: 'steam' };
+  const lastPlayedAt: Known<number> | null =
+    game.lastPlayedAt ? { value: game.lastPlayedAt, source: 'steam' } : null;
 
   const enriched = metadata?.status === 'enriched';
   // Modes are only a fact when the provider actually lists some.
@@ -68,6 +89,8 @@ export function deriveSignals(rec: GameRecord): Signals {
     facts: {
       playedBefore,
       playedRecently,
+      minutesPlayed,
+      lastPlayedAt,
       modes,
       easyToStop,
       minSessionMinutes,

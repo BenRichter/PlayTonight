@@ -100,7 +100,8 @@ export type CaveatCode =
   | 'metadata_pending'
   | 'multiplayer_not_coop'
   | 'tentative'
-  | 'hard_to_stop';
+  | 'hard_to_stop'
+  | 'long_break';
 
 export interface Reason {
   code: ReasonCode;

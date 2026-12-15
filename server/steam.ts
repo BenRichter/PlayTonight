@@ -59,9 +59,20 @@ export class SteamApiClient implements LibraryProvider {
 
 /** Serves the demo library from a fixture file. Same response shape as Steam. */
 export class FixtureLibraryProvider implements LibraryProvider {
-  constructor(private readonly path: string) {}
+  constructor(
+    private readonly path: string,
+    /** When given, "last played" dates are shifted so the newest is two days before now. */
+    private readonly now?: () => Date,
+  ) {}
   async getOwnedGames(): Promise<SteamOwnedGamesResponse> {
-    return JSON.parse(readFileSync(this.path, 'utf8')) as SteamOwnedGamesResponse;
+    const resp = JSON.parse(readFileSync(this.path, 'utf8')) as SteamOwnedGamesResponse;
+    const games = resp.response?.games ?? [];
+    const newest = Math.max(0, ...games.map((g) => g.rtime_last_played ?? 0));
+    if (this.now && newest > 0) {
+      const shift = Math.floor(this.now().getTime() / 1000) - 2 * 86_400 - newest;
+      for (const g of games) if (g.rtime_last_played) g.rtime_last_played += shift;
+    }
+    return resp;
   }
 }
 

@@ -205,7 +205,8 @@ describe('explanations', () => {
     const g = game({ playtime: 5, recent: 5, genres: ['Puzzle', 'Simulator'], themes: ['Sandbox'] });
     const r = recommend({ records: [g], answers: ans('60', 'none', 'unwind'), shown: [], allowTentative: false });
     expect(r.kind === 'pick' && r.reasonText).toEqual([
-      'Played recently',
+      'Tried it: 5 min played',
+      'Played in the last 2 weeks',
       'Genre often fits unwinding: Puzzle, Simulator',
       'Themes lean to unwinding: Sandbox',
     ]);
@@ -216,7 +217,7 @@ describe('explanations', () => {
     const r = recommend({ records: [g], answers: ans('60', 'none', 'social'), shown: [], allowTentative: false });
     expect(r.kind).toBe('pick');
     if (r.kind !== 'pick') return;
-    expect(r.reasonText).toEqual(['Played before', 'Has a multiplayer mode']);
+    expect(r.reasonText).toEqual(['Familiar: 5 h played', 'Has a multiplayer mode']);
     expect(r.caveatText.join(' ')).toMatch(/playing with a friend not confirmed/);
   });
 
@@ -224,6 +225,50 @@ describe('explanations', () => {
     const g = game({ playtime: 300, status: 'pending' });
     const r = recommend({ records: [g], answers: ans('60', 'none', 'unwind'), shown: [], allowTentative: false });
     expect(r.kind === 'pick' && r.pick.caveats).toContain('metadata_pending');
+  });
+});
+
+describe('familiarity and last played', () => {
+  const NOW = Date.parse('2026-12-15T12:00:00Z');
+  const secAgo = (days: number) => Math.floor(NOW / 1000) - days * 86_400;
+  const scoreOf = (g: GameRecord, effort: Answers['effort'] = 'none') =>
+    rank({ records: [g], answers: ans('60', effort, 'unwind'), shown: [], now: NOW }).confirmed[0]?.score ?? 0;
+
+  it('ranks veterans above familiar above tried on a no-learning evening', () => {
+    const tried = game({ playtime: 45, genres: ['Puzzle'] });
+    const familiar = game({ playtime: 6 * 60, genres: ['Puzzle'] });
+    const veteran = game({ playtime: 40 * 60, genres: ['Puzzle'] });
+    const out = rank({ records: [tried, familiar, veteran], answers: ans('60', 'none', 'unwind'), shown: [], now: NOW });
+    expect(ids(out.confirmed)).toEqual([veteran, familiar, tried].map((g) => g.game.appId));
+  });
+
+  it('gives no familiarity bonus when happy to learn', () => {
+    expect(scoreOf(game({ playtime: 40 * 60, genres: ['Puzzle'] }), 'learn')).toBe(
+      scoreOf(game({ playtime: 0, genres: ['Puzzle'] }), 'learn'),
+    );
+  });
+
+  it('rewards recent play, less so a few weeks back, and shrinks familiarity after a long break', () => {
+    const at = (days: number) => game({ playtime: 40 * 60, genres: ['Puzzle'], lastPlayed: secAgo(days) });
+    const s = [3, 40, 200, 500].map((d) => scoreOf(at(d)));
+    expect(s[0]).toBeGreaterThan(s[1]!);
+    expect(s[1]).toBeGreaterThan(s[2]!);
+    expect(s[2]).toBeGreaterThan(s[3]!);
+  });
+
+  it('states playtime and last-played as facts on the card', () => {
+    const g = game({ playtime: 40 * 60, genres: ['Puzzle'], lastPlayed: secAgo(3) });
+    const r = recommend({ records: [g], answers: ans('60', 'none', 'unwind'), shown: [], now: NOW, allowTentative: false });
+    expect(r.kind === 'pick' && r.reasonText.slice(0, 2)).toEqual(['Veteran: 40 h played', 'Last played 3 days ago']);
+    const old = game({ playtime: 40 * 60, genres: ['Puzzle'], lastPlayed: secAgo(500) });
+    const r2 = recommend({ records: [old], answers: ans('60', 'none', 'unwind'), shown: [], now: NOW, allowTentative: false });
+    expect(r2.kind === 'pick' && r2.caveatText).toContain('Last played over a year ago');
+  });
+
+  it('ignores last-played dates without a clock', () => {
+    const g = game({ playtime: 40 * 60, genres: ['Puzzle'], lastPlayed: 1 });
+    const r = rank({ records: [g], answers: ans('60', 'none', 'unwind'), shown: [] });
+    expect(r.confirmed[0]!.caveats).not.toContain('long_break');
   });
 });
 

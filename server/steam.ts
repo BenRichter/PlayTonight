@@ -35,7 +35,15 @@ export class SteamApiClient implements LibraryProvider {
     url.searchParams.set('include_appinfo', 'true');
     url.searchParams.set('include_played_free_games', 'true');
     url.searchParams.set('format', 'json');
-    const res = await this.fetchImpl(url, { signal: AbortSignal.timeout(this.timeoutMs) });
+    let res: Response;
+    try {
+      res = await this.fetchImpl(url, { signal: AbortSignal.timeout(this.timeoutMs) });
+    } catch (e) {
+      // Never include the URL: it carries the API key.
+      const timeout = e instanceof Error && (e.name === 'TimeoutError' || e.name === 'AbortError');
+      // eslint-disable-next-line preserve-caught-error -- the cause may reference the keyed URL
+      throw new Error(timeout ? 'Steam did not respond in time' : 'Steam could not be reached (network error)');
+    }
     if (!res.ok) {
       const hint =
         res.status === 401 || res.status === 403
@@ -81,8 +89,7 @@ export function normalizeSteamGames(resp: SteamOwnedGamesResponse): IncomingGame
 
 const EMPTY_MESSAGE =
   "Steam returned no visible games. That usually means the profile's game details aren't public " +
-  '(Steam → Privacy Settings → Game details: Public), not that the account owns nothing. ' +
-  'Your last imported library was kept.';
+  '(Steam → Privacy Settings → Game details: Public), not that the account owns nothing.';
 
 /**
  * Explicit "Sync library". Upserts by App ID; a failed or empty response
@@ -95,12 +102,13 @@ export async function syncLibrary(
   now: () => Date = () => new Date(),
 ): Promise<SyncReport> {
   const at = now().toISOString();
+  const kept = store.countGames() > 0 ? ' Your last imported library was kept.' : ' Nothing was imported.';
   let report: SyncReport;
   try {
     const resp = await provider.getOwnedGames(steamId);
     const games = normalizeSteamGames(resp);
     if (games.length === 0) {
-      report = { ok: false, at, received: 0, added: 0, updated: 0, message: EMPTY_MESSAGE };
+      report = { ok: false, at, received: 0, added: 0, updated: 0, message: EMPTY_MESSAGE + kept };
     } else {
       const { added, updated } = store.upsertOwnedGames(games, at);
       report = {
@@ -120,7 +128,7 @@ export async function syncLibrary(
       received: 0,
       added: 0,
       updated: 0,
-      message: `Sync failed: ${reason}. Your last imported library was kept.`,
+      message: `Sync failed: ${reason}.${kept}`,
     };
   }
   store.logSync(report);

@@ -47,7 +47,9 @@ npm run check
 4. *Optional, for genres/modes:* a Twitch application at https://dev.twitch.tv/console/apps
    (redirect URL `http://localhost`) → Client ID + Client Secret.
 
-Enter the keys **in the app** (setup screen, or *Library → API keys*), or put them in `.env`:
+Enter the keys **in the app** (setup screen, or *Library → API keys*), or put them in `.env`.
+Once a Steam key is set, the demo is closed (its data is discarded, keys are kept) and
+unavailable until the key is removed; the app asks for your SteamID instead.
 
 ```bash
 cp .env.example .env

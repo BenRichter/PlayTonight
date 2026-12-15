@@ -39,13 +39,15 @@ export function Setup({ status, onDone }: { status: AppStatus; onDone: (s: AppSt
       )}
 
       <div className="setup-options">
-        <div className="panel">
-          <h3>Try the demo</h3>
-          <p className="muted">A sample library of 22 games. No accounts or keys needed.</p>
-          <button type="button" className="primary" disabled={busy !== null} onClick={() => void run('demo')}>
-            {busy === 'demo' ? 'Loading…' : 'Try demo'}
-          </button>
-        </div>
+        {!status.steamKeyConfigured && (
+          <div className="panel">
+            <h3>Try the demo</h3>
+            <p className="muted">A sample library of 22 games. No accounts or keys needed.</p>
+            <button type="button" className="primary" disabled={busy !== null} onClick={() => void run('demo')}>
+              {busy === 'demo' ? 'Loading…' : 'Try demo'}
+            </button>
+          </div>
+        )}
 
         <div className="panel">
           <h3>Import your Steam library</h3>

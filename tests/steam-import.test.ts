@@ -108,6 +108,14 @@ describe('Steam import', () => {
     expect(r.message).not.toContain('SECRET_KEY');
   });
 
+  it('explains network errors without leaking the key, and says when nothing was imported', async () => {
+    const fetchMock = vi.fn(async () => {
+      throw new TypeError('fetch failed');
+    });
+    const r = await syncLibrary(new Store(), new SteamApiClient('SECRET_KEY', fetchMock as typeof fetch), STEAM_ID);
+    expect(r.message).toBe('Sync failed: Steam could not be reached (network error). Nothing was imported.');
+  });
+
   it('parses a successful Steam response', async () => {
     const fetchMock = vi.fn(async () => Response.json(bigLibrary(4)));
     const r = await syncLibrary(new Store(), new SteamApiClient('k', fetchMock as typeof fetch), STEAM_ID);

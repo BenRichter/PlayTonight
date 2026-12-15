@@ -123,8 +123,6 @@ export interface Pick {
   askEasyToStop: boolean;
   /** True when the card should offer a one-tap session-length correction. */
   askSessionLength: boolean;
-  /** Days since Steam last saw it played; set only with the `long_break` caveat. */
-  daysSinceLastPlayed?: number;
 }
 
 /** Candidate preview images, best first. The client falls back down the list if one fails to load. */
@@ -137,7 +135,8 @@ export type RecommendResult =
   | {
       kind: 'pick';
       pick: Pick;
-      explanation: string;
+      /** Short reasons for the list on the card. */
+      reasonText: string[];
       caveatText: string[];
       remaining: number;
       images?: PreviewImage[];

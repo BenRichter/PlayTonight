@@ -10,6 +10,7 @@ import type {
   TimeAnswer,
 } from '../../core/types';
 import { api } from './api';
+import { Icon, type IconName } from './Icon';
 import { steamClientLink, steamStoreLink } from './links';
 
 const TIME: Array<[TimeAnswer, string]> = [
@@ -29,6 +30,13 @@ const MOOD: Array<[MoodAnswer, string]> = [
   ['rush', 'Get a rush'],
   ['social', 'Play with someone'],
 ];
+const FEEDBACK_ICON: Record<FeedbackKind, IconName> = {
+  good_fit: 'check',
+  too_much_effort: 'battery',
+  wrong_mood: 'frown',
+  too_hard_to_stop: 'hourglass',
+  hide: 'eyeOff',
+};
 const FEEDBACK: Array<[FeedbackKind, string]> = [
   ['good_fit', 'Good fit'],
   ['too_much_effort', 'Too much effort'],
@@ -76,7 +84,7 @@ interface Round {
 // A UI preference, not a secret: fine in localStorage.
 const ONLY_INSTALLED_KEY = 'playtonight.onlyInstalled';
 
-type Phase = 'ask' | 'result' | 'skipped';
+type Phase = 'ask' | 'result';
 
 export function Picker({ installAvailable }: { installAvailable: boolean }) {
   const [answers, setAnswers] = useState<Partial<Answers>>({});
@@ -119,18 +127,6 @@ export function Picker({ installAvailable }: { installAvailable: boolean }) {
     setPhase('ask');
     setResult(null);
     setRound(null);
-  }
-
-  if (phase === 'skipped') {
-    return (
-      <section className="card center" aria-live="polite">
-        <h2>Skipping tonight. Fair enough.</h2>
-        <p className="muted">No game is also a good pick.</p>
-        <button type="button" className="ghost" onClick={changeAnswers}>
-          Start over
-        </button>
-      </section>
-    );
   }
 
   if (phase === 'ask' || !result || !round || !complete) {
@@ -187,10 +183,9 @@ export function Picker({ installAvailable }: { installAvailable: boolean }) {
           headingRef={resultHeading}
           pick={result.pick}
           images={result.images ?? []}
-          explanation={result.explanation}
+          reasons={result.reasonText}
           caveats={result.caveatText}
           answers={complete}
-          clientAvailable={installAvailable}
         />
       )}
 
@@ -208,9 +203,6 @@ export function Picker({ installAvailable }: { installAvailable: boolean }) {
           <div className="actions">
             <button type="button" className="primary" disabled={busy} onClick={() => void fetchPick({ ...round, allowTentative: true })}>
               Show a tentative pick
-            </button>
-            <button type="button" className="ghost" onClick={() => setPhase('skipped')}>
-              Skip tonight
             </button>
           </div>
         </div>
@@ -235,9 +227,6 @@ export function Picker({ installAvailable }: { installAvailable: boolean }) {
             <button type="button" className={round.onlyInstalled ? 'ghost' : 'primary'} onClick={changeAnswers}>
               Change answers
             </button>
-            <button type="button" className="ghost" onClick={() => setPhase('skipped')}>
-              Skip tonight
-            </button>
           </div>
         </div>
       )}
@@ -247,9 +236,16 @@ export function Picker({ installAvailable }: { installAvailable: boolean }) {
           <button type="button" className="primary" disabled={busy} onClick={() => void fetchPick(round)}>
             {busy ? 'Picking…' : 'Another pick'}
           </button>
-          <button type="button" className="ghost" onClick={() => setPhase('skipped')}>
-            Skip tonight
-          </button>
+          {installAvailable && (
+            <a className="button-link primary-link with-icon" href={steamClientLink(result.pick.appId)}>
+              <Icon name={result.pick.installed === false ? 'download' : 'play'} />
+              {result.pick.installed === true
+                ? 'Play in Steam'
+                : result.pick.installed === false
+                  ? 'Install in Steam'
+                  : 'Open in Steam'}
+            </a>
+          )}
         </div>
       )}
     </section>
@@ -277,14 +273,12 @@ function Thumb({ images }: { images: PreviewImage[] }) {
 function PickCard(props: {
   pick: Pick;
   images: PreviewImage[];
-  explanation: string;
+  reasons: string[];
   caveats: string[];
   answers: Answers;
   headingRef: React.RefObject<HTMLHeadingElement | null>;
-  /** A local Steam client was found, so steam:// links can open it. */
-  clientAvailable: boolean;
 }) {
-  const { pick, answers, explanation, caveats, headingRef, images, clientAvailable } = props;
+  const { pick, answers, reasons, caveats, headingRef, images } = props;
   const [given, setGiven] = useState<FeedbackKind | null>(null);
   const [easyAnswered, setEasyAnswered] = useState<boolean | null>(null);
   const [sessionAnswered, setSessionAnswered] = useState<number | null>(null);
@@ -308,9 +302,21 @@ function PickCard(props: {
         <Thumb images={images} />
         <div>
           {pick.tentative && <p className="badge warn">Tentative pick</p>}
-          <h2 id="pick-title" ref={headingRef} tabIndex={-1}>
-            {pick.title}
-          </h2>
+          <div className="title-row">
+            <h2 id="pick-title" ref={headingRef} tabIndex={-1}>
+              {pick.title}
+            </h2>
+            <a
+              className="icon-button"
+              href={steamStoreLink(pick.appId)}
+              target="_blank"
+              rel="noreferrer"
+              aria-label={`${pick.title} on the Steam Store (opens in a new tab)`}
+              title="Steam Store page"
+            >
+              <Icon name="external" size={18} />
+            </a>
+          </div>
           <p className="badges">
             {pick.installed === true && <span className="badge installed">Installed</span>}
             {pick.installed === false && <span className="badge muted-badge">Not installed</span>}
@@ -318,25 +324,25 @@ function PickCard(props: {
           </p>
         </div>
       </div>
-      {explanation && <p className="reason">{explanation}</p>}
-      {caveats.length > 0 && (
-        <ul className="caveats" aria-label="What we don't know">
+      {(reasons.length > 0 || caveats.length > 0) && (
+        <ul className="why" aria-label="Why this pick">
+          {reasons.map((r) => (
+            <li key={r} className="why-reason">
+              <Icon name="tick" />
+              {r}
+            </li>
+          ))}
           {caveats.map((c) => (
-            <li key={c}>{c}</li>
+            <li key={c} className="why-caveat">
+              <Icon name="question" />
+              <span>
+                <span className="visually-hidden">Unknown: </span>
+                {c}
+              </span>
+            </li>
           ))}
         </ul>
       )}
-
-      <p className="steam-links">
-        {clientAvailable && (
-          <a className="button-link primary-link" href={steamClientLink(pick.appId)}>
-            {pick.installed === true ? 'Play in Steam' : pick.installed === false ? 'Install in Steam' : 'Open in Steam'}
-          </a>
-        )}
-        <a className="button-link" href={steamStoreLink(pick.appId)} target="_blank" rel="noreferrer">
-          Steam Store page ↗
-        </a>
-      </p>
 
       {(pick.askEasyToStop || pick.askSessionLength) && given !== 'too_hard_to_stop' && (
         <div className="facts">
@@ -381,7 +387,8 @@ function PickCard(props: {
           </p>
         ) : (
           FEEDBACK.map(([k, label]) => (
-            <button key={k} type="button" className="chip subtle" onClick={() => void feedback(k)}>
+            <button key={k} type="button" className="chip subtle with-icon" onClick={() => void feedback(k)}>
+              <Icon name={FEEDBACK_ICON[k]} />
               {label}
             </button>
           ))

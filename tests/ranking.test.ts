@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { rank } from '../core/rank';
 import { recommend } from '../core/recommend';
-import { breakPhrase } from '../core/explain';
 import { deriveSignals } from '../core/signals';
 import type { Answers, GameRecord } from '../core/types';
 import { ans, game } from './helpers';
@@ -90,8 +89,8 @@ describe('interruptible and short sessions', () => {
     expect(r.pick.tentative).toBe(true);
     expect(r.pick.caveats).toEqual(expect.arrayContaining(['tentative', 'unknown_stop_behavior']));
     expect(r.pick.askEasyToStop).toBe(true);
-    expect(r.explanation.toLowerCase()).not.toMatch(/easy to (stop|pause)|save|quick|installed/);
-    expect(r.caveatText.join(' ')).toMatch(/don't know whether it's easy to stop/);
+    expect(r.reasonText.join(' ').toLowerCase()).not.toMatch(/easy to (stop|pause)|save|quick|installed/);
+    expect(r.caveatText).toContain('Not known if easy to stop');
   });
 
   it('the same for 15 minutes with unknown session length', () => {
@@ -105,7 +104,7 @@ describe('interruptible and short sessions', () => {
     expect(r.kind === 'pick' && r.pick.appId).toBe(g.game.appId);
     if (r.kind === 'pick') {
       expect(r.pick.tentative).toBe(false);
-      expect(r.explanation).toMatch(/you told us it is easy to stop/);
+      expect(r.reasonText).toContain('You said: easy to stop');
     }
   });
 
@@ -190,7 +189,7 @@ describe('scoring', () => {
     const g = game({ playtime: 50, genres: ['Puzzle'], feedback: [{ kind: 'good_fit', answers: ans('15', 'none', 'unwind'), mode: null }] });
     const r = recommend({ records: [g], answers: ans('15', 'none', 'unwind'), shown: [], allowTentative: false });
     expect(r.kind).toBe('pick');
-    if (r.kind === 'pick') expect(r.explanation).toMatch(/good fit for a similar evening/);
+    if (r.kind === 'pick') expect(r.reasonText).toContain('Good fit on a similar evening');
   });
 
   it('is deterministic for the same input', () => {
@@ -202,19 +201,74 @@ describe('scoring', () => {
 });
 
 describe('explanations', () => {
+  it('lists mood hints as hints, with the matching tags', () => {
+    const g = game({ playtime: 5, recent: 5, genres: ['Puzzle', 'Simulator'], themes: ['Sandbox'] });
+    const r = recommend({ records: [g], answers: ans('60', 'none', 'unwind'), shown: [], allowTentative: false });
+    expect(r.kind === 'pick' && r.reasonText).toEqual([
+      'Tried it: 5 min played',
+      'Played in the last 2 weeks',
+      'Genre often fits unwinding: Puzzle, Simulator',
+      'Themes lean to unwinding: Sandbox',
+    ]);
+  });
+
   it('mentions only the signals that were used', () => {
     const g = game({ playtime: 300, genres: ['Strategy'], modes: ['solo', 'multiplayer'] });
     const r = recommend({ records: [g], answers: ans('60', 'none', 'social'), shown: [], allowTentative: false });
     expect(r.kind).toBe('pick');
     if (r.kind !== 'pick') return;
-    expect(r.explanation).toBe("You've played this before, and it lists a multiplayer mode.");
-    expect(r.caveatText.join(' ')).toMatch(/doesn't confirm you can invite a friend/);
+    expect(r.reasonText).toEqual(['Familiar: 5 h played', 'Has a multiplayer mode']);
+    expect(r.caveatText.join(' ')).toMatch(/playing with a friend not confirmed/);
   });
 
   it('flags missing metadata as a caveat', () => {
     const g = game({ playtime: 300, status: 'pending' });
     const r = recommend({ records: [g], answers: ans('60', 'none', 'unwind'), shown: [], allowTentative: false });
     expect(r.kind === 'pick' && r.pick.caveats).toContain('metadata_pending');
+  });
+});
+
+describe('familiarity and last played', () => {
+  const NOW = Date.parse('2026-12-15T12:00:00Z');
+  const secAgo = (days: number) => Math.floor(NOW / 1000) - days * 86_400;
+  const scoreOf = (g: GameRecord, effort: Answers['effort'] = 'none') =>
+    rank({ records: [g], answers: ans('60', effort, 'unwind'), shown: [], now: NOW }).confirmed[0]?.score ?? 0;
+
+  it('ranks veterans above familiar above tried on a no-learning evening', () => {
+    const tried = game({ playtime: 45, genres: ['Puzzle'] });
+    const familiar = game({ playtime: 6 * 60, genres: ['Puzzle'] });
+    const veteran = game({ playtime: 40 * 60, genres: ['Puzzle'] });
+    const out = rank({ records: [tried, familiar, veteran], answers: ans('60', 'none', 'unwind'), shown: [], now: NOW });
+    expect(ids(out.confirmed)).toEqual([veteran, familiar, tried].map((g) => g.game.appId));
+  });
+
+  it('gives no familiarity bonus when happy to learn', () => {
+    expect(scoreOf(game({ playtime: 40 * 60, genres: ['Puzzle'] }), 'learn')).toBe(
+      scoreOf(game({ playtime: 0, genres: ['Puzzle'] }), 'learn'),
+    );
+  });
+
+  it('rewards recent play, less so a few weeks back, and shrinks familiarity after a long break', () => {
+    const at = (days: number) => game({ playtime: 40 * 60, genres: ['Puzzle'], lastPlayed: secAgo(days) });
+    const s = [3, 40, 200, 500].map((d) => scoreOf(at(d)));
+    expect(s[0]).toBeGreaterThan(s[1]!);
+    expect(s[1]).toBeGreaterThan(s[2]!);
+    expect(s[2]).toBeGreaterThan(s[3]!);
+  });
+
+  it('states playtime and last-played as facts on the card', () => {
+    const g = game({ playtime: 40 * 60, genres: ['Puzzle'], lastPlayed: secAgo(3) });
+    const r = recommend({ records: [g], answers: ans('60', 'none', 'unwind'), shown: [], now: NOW, allowTentative: false });
+    expect(r.kind === 'pick' && r.reasonText.slice(0, 2)).toEqual(['Veteran: 40 h played', 'Last played 3 days ago']);
+    const old = game({ playtime: 40 * 60, genres: ['Puzzle'], lastPlayed: secAgo(500) });
+    const r2 = recommend({ records: [old], answers: ans('60', 'none', 'unwind'), shown: [], now: NOW, allowTentative: false });
+    expect(r2.kind === 'pick' && r2.caveatText).toContain('Last played over a year ago');
+  });
+
+  it('ignores last-played dates without a clock', () => {
+    const g = game({ playtime: 40 * 60, genres: ['Puzzle'], lastPlayed: 1 });
+    const r = rank({ records: [g], answers: ans('60', 'none', 'unwind'), shown: [] });
+    expect(r.confirmed[0]!.caveats).not.toContain('long_break');
   });
 });
 
@@ -263,73 +317,6 @@ describe('feedback decay', () => {
     const freshAged = withAge(fresh, 1);
     const out = rank({ records: [old, freshAged], answers: ans('60', 'some', 'unwind'), shown: [], now: NOW });
     expect(out.confirmed[0]!.appId).toBe(old.game.appId);
-  });
-});
-
-describe('re-entry cost after a long break', () => {
-  const NOW = Date.parse('2026-12-15T00:00:00Z');
-  const playedDaysAgo = (d: number) => Math.floor((NOW - d * 86_400_000) / 1000);
-  const tired = ans('60', 'none', 'unwind');
-
-  it('derives days since last played from Steam, only with a clock', () => {
-    const g = game({ playtime: 600, lastPlayed: playedDaysAgo(200) });
-    expect(deriveSignals(g, NOW).facts.daysSinceLastPlayed).toEqual({ value: 200, source: 'steam' });
-    expect(deriveSignals(g).facts.daysSinceLastPlayed).toBeNull();
-    expect(deriveSignals(game({ playtime: 600 }), NOW).facts.daysSinceLastPlayed).toBeNull();
-  });
-
-  it('familiarity fades with the break: full when fresh, floored when stale', () => {
-    const score = (days: number) => {
-      const g = game({ playtime: 600, lastPlayed: playedDaysAgo(days) });
-      return rank({ records: [g], answers: tired, shown: [], now: NOW }).confirmed[0]!.score;
-    };
-    expect(score(10)).toBe(1.0);
-    expect(score(30)).toBe(1.0);
-    expect(score(365)).toBeCloseTo(0.3);
-    expect(score(2000)).toBeCloseTo(0.3);
-    expect(score(197.5)).toBeCloseTo(0.65, 1);
-  });
-
-  it('on a tired evening a recently played game beats one left for a year', () => {
-    const stale = game({ appId: 1, playtime: 3000, lastPlayed: playedDaysAgo(400) });
-    const fresh = game({ appId: 2, playtime: 30, lastPlayed: playedDaysAgo(20) });
-    const out = rank({ records: [stale, fresh], answers: tired, shown: [], now: NOW, seed: 'x' });
-    expect(ids(out.confirmed)).toEqual([2, 1]);
-  });
-
-  it('a long break is a caveat with a rough date, never a reason', () => {
-    const g = game({ playtime: 600, genres: ['Puzzle'], lastPlayed: playedDaysAgo(270) });
-    const r = recommend({ records: [g], answers: tired, shown: [], allowTentative: false, now: NOW });
-    expect(r.kind).toBe('pick');
-    if (r.kind !== 'pick') return;
-    expect(r.pick.caveats).toContain('long_break');
-    expect(r.pick.daysSinceLastPlayed).toBe(270);
-    expect(r.caveatText).toContain('Last played about 9 months ago, so getting back in may take a moment.');
-    expect(r.explanation).toMatch(/^You've played this before/);
-  });
-
-  it('no caveat for short breaks, unknown dates, missing clock or a "learn" evening', () => {
-    const caveats = (rec: GameRecord, a = tired, now: number | null = NOW) =>
-      rank({ records: [rec], answers: a, shown: [], now: now ?? undefined }).confirmed[0]!.caveats;
-    const stale = game({ playtime: 600, genres: ['Puzzle'], lastPlayed: playedDaysAgo(200) });
-    expect(caveats(game({ playtime: 600, genres: ['Puzzle'], lastPlayed: playedDaysAgo(60) }))).not.toContain('long_break');
-    expect(caveats(game({ playtime: 600, genres: ['Puzzle'] }))).not.toContain('long_break');
-    expect(caveats(stale, tired, null)).not.toContain('long_break');
-    expect(caveats(stale, ans('60', 'learn', 'unwind'))).not.toContain('long_break');
-    expect(caveats(stale, ans('60', 'some', 'unwind'))).toContain('long_break');
-  });
-
-  it('play in the last two weeks wins over a contradicting old date', () => {
-    const g = game({ playtime: 600, recent: 45, genres: ['Puzzle'], lastPlayed: playedDaysAgo(500) });
-    const r = recommend({ records: [g], answers: tired, shown: [], allowTentative: false, now: NOW });
-    expect(r.kind === 'pick' && r.pick.caveats).not.toContain('long_break');
-    expect(r.kind === 'pick' && r.pick.reasons.map((x) => x.code)).toContain('played_recently');
-  });
-
-  it('phrases the break roughly', () => {
-    expect(breakPhrase(95)).toBe('about 3 months');
-    expect(breakPhrase(400)).toBe('over a year');
-    expect(breakPhrase(1100)).toBe('over 3 years');
   });
 });
 

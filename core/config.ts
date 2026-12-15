@@ -22,11 +22,32 @@ export const REQUIRES_VERIFIED_FIT: Record<TimeAnswer, boolean> = {
   '60': false,
 };
 
+/**
+ * Familiarity tiers from Steam's total playtime (hours). Below `familiar` = "tried it".
+ * Hours say nothing about how complex a game is, so tiers stay coarse.
+ */
+export const FAMILIARITY_HOURS = { familiar: 2, veteran: 20 } as const;
+
+/**
+ * Days since Steam's "last played". Up to `recent`: full recency bonus; up to `warm`: half.
+ * Beyond `stale` the familiarity bonus shrinks (controls and rules fade after a long break).
+ */
+export const RECENCY_DAYS = { recent: 14, warm: 90, stale: 365 } as const;
+
 export const WEIGHTS = {
-  /** Familiarity is weak: having played doesn't prove a game is easy to resume. */
-  familiarity: { none: 1.0, some: 0.3, learn: 0 },
-  /** Extra when Steam reports play in the last two weeks (fresher in memory). */
+  /**
+   * Familiarity by tier and effort. Weak on purpose: having played doesn't prove a game
+   * is easy to resume. Never rewards unplayed games; zero when you're happy to learn.
+   */
+  familiarity: {
+    tried: { none: 0.3, some: 0.1, learn: 0 },
+    familiar: { none: 1.0, some: 0.3, learn: 0 },
+    veteran: { none: 1.4, some: 0.5, learn: 0 },
+  },
+  /** Extra when played lately (fresher in memory). Halved between `recent` and `warm`. */
   recentPlay: { none: 0.5, some: 0.2, learn: 0 },
+  /** Multiplier on the familiarity bonus when last played more than `stale` days ago. */
+  staleFamiliarity: 0.5,
   moodGenreMatch: 1.0,
   moodThemeMatch: 0.6,
   /** Cap on total mood score so a game with many matching tags doesn't dominate. */
@@ -43,16 +64,6 @@ export const WEIGHTS = {
   userSaidEasyToStop: 0.8,
   userSaidSessionFits: 0.8,
 } as const;
-
-/**
- * Re-entry cost (research: the "return experience"). After a long break, controls,
- * story and where you were are forgotten, so having played a game counts for less.
- * Source is Steam's last-played date; without it (or without a clock) nothing changes.
- * Familiarity keeps full weight up to `freshDays`, then falls linearly to
- * `staleFloor` × its weight at `staleDays`. From `longBreakDays` on the card says
- * when it was last played, unless tonight is explicitly about learning something.
- */
-export const REENTRY = { freshDays: 30, longBreakDays: 90, staleDays: 365, staleFloor: 0.3 } as const;
 
 /**
  * Feedback decay. Mood/effort/good-fit feedback loses half its weight every

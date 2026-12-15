@@ -86,7 +86,8 @@ knows less about each game.
    the IGDB cover; loaded by the browser straight from the CDN, hidden when offline), title, a reason built only from signals the ranking actually used,
    and visible caveats for important unknowns.
 4. **Another pick** keeps the answers and never repeats a title in the round; when
-   nothing suitable is left it says so instead of recycling. **Skip tonight** ends it.
+   nothing suitable is left it says so instead of recycling. Next to it, **Play / Install in
+   Steam** opens the game in the local client; the ↗ button by the title opens the store page.
 5. **Optional feedback** – Good fit / Too much effort / Wrong mood / Too hard to stop /
    Hide this game – plus one-tap facts (“Easy to stop?”, “A session needs about …”)
    when those are unknown. This is how the app learns what APIs can't tell it.
@@ -105,9 +106,9 @@ Flatpak; override with `STEAM_PATH`. Results are cached for 30 s.
 - **Only installed games** (checkbox under the questions) excludes everything not known to be
   installed. When nothing installed fits, one tap widens the round to the whole library.
 - Install state does not change the score.
-- The card links to the game: **Play / Install / Open in Steam** (`steam://nav/games/details/<AppID>`,
-  opens the library page in the local client; shown only when a client was found) and the
-  **Steam Store page** in the browser. Nothing launches by itself.
+- The card links to the game: **Play / Install / Open in Steam** next to *Another pick*
+  (`steam://nav/games/details/<AppID>`, opens the library page in the local client; shown only when
+  a client was found) and a ↗ button by the title for the **Steam Store page**. Nothing launches by itself.
 - The demo uses `fixtures/demo-installed.json`.
 
 Import status, sync and hidden games live under **Library & settings**, not on the picker.
@@ -137,7 +138,7 @@ Import status, sync and hidden games live under **Library & settings**, not on t
 
 | Kind | Examples | Source | How it's used |
 | --- | --- | --- | --- |
-| **Known fact** | Owned, total playtime, played in last 2 weeks | Steam | Familiarity (a *weak* boost, only for low/some effort) |
+| **Known fact** | Owned, total playtime, played in last 2 weeks, last played date | Steam | Familiarity by tier (tried < 2 h, familiar 2–20 h, veteran ≥ 20 h; a *weak* boost, only for low/some effort), a recency boost (≤ 14 days full, ≤ 90 days half) and a smaller familiarity boost after more than a year away |
 | **Known fact** | Installed (fully installed per local manifest) | Steam client files | Card hint; optional “only installed” filter |
 | **Known fact** | Lists single-player / co-op / multiplayer | IGDB game modes | Hard requirement for “Play with someone” |
 | **Known fact** | Easy to stop, minimum session length, good fit for a time slot | **You** (one-tap facts, feedback) | Verifies short/interruptible fits; excludes too-long sessions |

@@ -2,13 +2,13 @@
 import {
   FEEDBACK_DECAY,
   MOOD_GENRES,
+  RECENCY_DAYS,
   MOOD_THEMES,
-  REENTRY,
   REQUIRES_VERIFIED_FIT,
   TIME_BUDGET_MINUTES,
   WEIGHTS,
 } from './config';
-import { deriveSignals, type Signals } from './signals';
+import { deriveSignals, familiarityTier, type Signals } from './signals';
 import type {
   Answers,
   CaveatCode,
@@ -79,17 +79,6 @@ export function feedbackWeight(ev: FeedbackEvent, now: number | undefined): numb
   return w < FEEDBACK_DECAY.minWeight ? 0 : w;
 }
 
-/**
- * Share of the familiarity bonus left after a break: 1 up to REENTRY.freshDays, then
- * linear down to REENTRY.staleFloor at REENTRY.staleDays. Unknown break → 1.
- */
-export function familiarityFreshness(days: number | null): number {
-  if (days === null || days <= REENTRY.freshDays) return 1;
-  if (days >= REENTRY.staleDays) return REENTRY.staleFloor;
-  const t = (days - REENTRY.freshDays) / (REENTRY.staleDays - REENTRY.freshDays);
-  return 1 - t * (1 - REENTRY.staleFloor);
-}
-
 /** Strongest (freshest) matching event's weight. */
 function strongest(events: FeedbackEvent[], match: (f: FeedbackEvent) => boolean, now: number | undefined): number {
   return events.filter(match).reduce((m, f) => Math.max(m, feedbackWeight(f, now)), 0);
@@ -116,7 +105,7 @@ function evaluate(
   now: number | undefined,
   onlyInstalled: boolean,
 ): Evaluated | ExclusionCode {
-  const s = deriveSignals(rec, now);
+  const s = deriveSignals(rec);
   const { facts } = s;
   const { time, effort, mood } = answers;
 
@@ -151,18 +140,31 @@ function evaluate(
   const reasons: Reason[] = [];
   const caveats: CaveatCode[] = [];
 
-  // Play in the last two weeks is the more direct fact; a contradicting old date is ignored.
-  const daysAway = facts.playedRecently?.value ? null : (facts.daysSinceLastPlayed?.value ?? null);
-  const longBreak = facts.playedBefore?.value === true && daysAway !== null && daysAway >= REENTRY.longBreakDays;
-
-  if (facts.playedBefore?.value) {
-    const w = WEIGHTS.familiarity[effort] * familiarityFreshness(daysAway);
+  // Familiarity: how much you've played, and how long ago. Facts from Steam only.
+  const minutes = facts.minutesPlayed?.value ?? 0;
+  const tier = familiarityTier(minutes);
+  const daysSince =
+    now !== undefined && facts.lastPlayedAt
+      ? Math.max(0, Math.floor((now / 1000 - facts.lastPlayedAt.value) / 86_400))
+      : null;
+  if (tier) {
+    let w: number = WEIGHTS.familiarity[tier][effort];
     if (w > 0) {
+      const stale = daysSince !== null && daysSince > RECENCY_DAYS.stale && !facts.playedRecently?.value;
+      if (stale) {
+        w *= WEIGHTS.staleFamiliarity;
+        caveats.push('long_break');
+      }
       score += w;
-      reasons.push({ code: 'played_before' });
-      if (facts.playedRecently?.value) {
+      reasons.push({ code: 'played_before', detail: String(minutes) });
+      const dateIsRecent = daysSince !== null && daysSince <= RECENCY_DAYS.recent;
+      if (dateIsRecent || facts.playedRecently?.value) {
         score += WEIGHTS.recentPlay[effort];
-        reasons.push({ code: 'played_recently' });
+        // Steam's two-week playtime wins over an older (stale) date.
+        reasons.push({ code: 'played_recently', detail: dateIsRecent ? String(daysSince) : undefined });
+      } else if (daysSince !== null && daysSince <= RECENCY_DAYS.warm) {
+        score += WEIGHTS.recentPlay[effort] / 2;
+        reasons.push({ code: 'played_recently', detail: String(daysSince) });
       }
     }
   }
@@ -231,8 +233,6 @@ function evaluate(
   if ((time === '15' || time === '30') && !facts.minSessionMinutes && !userSaysEasyToStop) {
     caveats.push('unknown_session_length');
   }
-  // Re-learning is the point of a "learn" evening, so the break isn't worth flagging then.
-  if (longBreak && effort !== 'learn') caveats.push('long_break');
   if (s.metadataStatus === 'pending' || s.metadataStatus === 'missing') caveats.push('metadata_pending');
   else if (s.metadataStatus !== 'enriched') caveats.push('no_metadata');
   if (!verified) caveats.unshift('tentative');
@@ -250,7 +250,6 @@ function evaluate(
       installed: rec.installed ?? null,
       askEasyToStop: !facts.easyToStop,
       askSessionLength: !facts.minSessionMinutes && (time === '15' || time === '30'),
-      ...(caveats.includes('long_break') && daysAway !== null ? { daysSinceLastPlayed: daysAway } : {}),
     },
   };
 }

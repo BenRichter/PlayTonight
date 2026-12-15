@@ -1,7 +1,19 @@
 // Pure derivation of recommendation signals from stored data.
 // Separates known facts (Steam, provider metadata, things the user told us),
 // inferred hints (genre/theme), and explicit unknowns.
+import { FAMILIARITY_HOURS } from './config';
 import type { EnrichmentStatus, GameRecord, PlayMode, TimeAnswer } from './types';
+
+export type FamiliarityTier = 'tried' | 'familiar' | 'veteran';
+
+/** Tier from total minutes played; null for unplayed. */
+export function familiarityTier(minutes: number): FamiliarityTier | null {
+  if (minutes <= 0) return null;
+  const hours = minutes / 60;
+  if (hours >= FAMILIARITY_HOURS.veteran) return 'veteran';
+  if (hours >= FAMILIARITY_HOURS.familiar) return 'familiar';
+  return 'tried';
+}
 
 export type Source = 'steam' | 'metadata' | 'you';
 
@@ -16,8 +28,10 @@ export interface Signals {
   facts: {
     playedBefore: Known<boolean> | null;
     playedRecently: Known<boolean> | null;
-    /** Whole days since Steam last saw it played. `null` without a date or without a clock. */
-    daysSinceLastPlayed: Known<number> | null;
+    /** Total minutes played, from Steam. */
+    minutesPlayed: Known<number> | null;
+    /** Unix seconds, from Steam. */
+    lastPlayedAt: Known<number> | null;
     modes: Known<PlayMode[]> | null;
     easyToStop: Known<boolean> | null;
     minSessionMinutes: Known<number> | null;
@@ -30,20 +44,18 @@ export interface Signals {
   metadataStatus: EnrichmentStatus | 'missing';
 }
 
-const DAY_MS = 86_400_000;
-
-/** `now` (ms) is only used for day counts; omit it and time-based facts stay unknown. */
-export function deriveSignals(rec: GameRecord, now?: number): Signals {
+export function deriveSignals(rec: GameRecord): Signals {
   const { game, metadata, user } = rec;
 
   const playedBefore: Known<boolean> | null =
     game.playtimeForever === null ? null : { value: game.playtimeForever > 0, source: 'steam' };
   const playedRecently: Known<boolean> | null =
     game.playtime2Weeks === null ? null : { value: game.playtime2Weeks > 0, source: 'steam' };
-  const daysSinceLastPlayed: Known<number> | null =
-    now === undefined || game.lastPlayedAt === null
-      ? null
-      : { value: Math.max(0, Math.floor((now - game.lastPlayedAt * 1000) / DAY_MS)), source: 'steam' };
+
+  const minutesPlayed: Known<number> | null =
+    game.playtimeForever === null ? null : { value: game.playtimeForever, source: 'steam' };
+  const lastPlayedAt: Known<number> | null =
+    game.lastPlayedAt ? { value: game.lastPlayedAt, source: 'steam' } : null;
 
   const enriched = metadata?.status === 'enriched';
   // Modes are only a fact when the provider actually lists some.
@@ -77,7 +89,8 @@ export function deriveSignals(rec: GameRecord, now?: number): Signals {
     facts: {
       playedBefore,
       playedRecently,
-      daysSinceLastPlayed,
+      minutesPlayed,
+      lastPlayedAt,
       modes,
       easyToStop,
       minSessionMinutes,

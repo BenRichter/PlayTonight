@@ -7,7 +7,7 @@ export function game(opts: {
   title?: string;
   playtime?: number | null;
   recent?: number | null;
-  /** Unix seconds Steam last saw it played. */
+  /** Unix seconds. */
   lastPlayed?: number | null;
   genres?: string[];
   themes?: string[];

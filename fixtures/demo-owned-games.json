@@ -1,0 +1,160 @@
+{
+ "response": {
+  "game_count": 22,
+  "games": [
+   {
+    "appid": 413150,
+    "name": "Stardew Valley",
+    "playtime_forever": 4210,
+    "img_icon_url": "",
+    "playtime_2weeks": 180,
+    "rtime_last_played": 1765400000
+   },
+   {
+    "appid": 1145360,
+    "name": "Hades",
+    "playtime_forever": 2630,
+    "img_icon_url": "",
+    "rtime_last_played": 1749000000
+   },
+   {
+    "appid": 289070,
+    "name": "Sid Meier's Civilization VI",
+    "playtime_forever": 9120,
+    "img_icon_url": "",
+    "rtime_last_played": 1740000000
+   },
+   {
+    "appid": 620,
+    "name": "Portal 2",
+    "playtime_forever": 640,
+    "img_icon_url": "",
+    "rtime_last_played": 1600000000
+   },
+   {
+    "appid": 646570,
+    "name": "Slay the Spire",
+    "playtime_forever": 3300,
+    "img_icon_url": "",
+    "playtime_2weeks": 95,
+    "rtime_last_played": 1765200000
+   },
+   {
+    "appid": 504230,
+    "name": "Celeste",
+    "playtime_forever": 0,
+    "img_icon_url": ""
+   },
+   {
+    "appid": 632470,
+    "name": "Disco Elysium - The Final Cut",
+    "playtime_forever": 0,
+    "img_icon_url": ""
+   },
+   {
+    "appid": 427520,
+    "name": "Factorio",
+    "playtime_forever": 12450,
+    "img_icon_url": "",
+    "rtime_last_played": 1735000000
+   },
+   {
+    "appid": 252950,
+    "name": "Rocket League",
+    "playtime_forever": 1880,
+    "img_icon_url": "",
+    "rtime_last_played": 1720000000
+   },
+   {
+    "appid": 1426210,
+    "name": "It Takes Two",
+    "playtime_forever": 720,
+    "img_icon_url": "",
+    "rtime_last_played": 1730000000
+   },
+   {
+    "appid": 548430,
+    "name": "Deep Rock Galactic",
+    "playtime_forever": 2050,
+    "img_icon_url": "",
+    "playtime_2weeks": 240,
+    "rtime_last_played": 1765300000
+   },
+   {
+    "appid": 1086940,
+    "name": "Baldur's Gate 3",
+    "playtime_forever": 0,
+    "img_icon_url": ""
+   },
+   {
+    "appid": 105600,
+    "name": "Terraria",
+    "playtime_forever": 1500,
+    "img_icon_url": "",
+    "rtime_last_played": 1690000000
+   },
+   {
+    "appid": 1135690,
+    "name": "Unpacking",
+    "playtime_forever": 0,
+    "img_icon_url": ""
+   },
+   {
+    "appid": 367520,
+    "name": "Hollow Knight",
+    "playtime_forever": 410,
+    "img_icon_url": "",
+    "rtime_last_played": 1650000000
+   },
+   {
+    "appid": 730,
+    "name": "Counter-Strike 2",
+    "playtime_forever": 350,
+    "img_icon_url": "",
+    "rtime_last_played": 1700000000
+   },
+   {
+    "appid": 753640,
+    "name": "Outer Wilds",
+    "playtime_forever": 0,
+    "img_icon_url": ""
+   },
+   {
+    "appid": 1794680,
+    "name": "Vampire Survivors",
+    "playtime_forever": 900,
+    "img_icon_url": "",
+    "rtime_last_played": 1745000000
+   },
+   {
+    "appid": 1455840,
+    "name": "Dorfromantik",
+    "playtime_forever": 260,
+    "img_icon_url": "",
+    "rtime_last_played": 1710000000
+   },
+   {
+    "appid": 431960,
+    "name": "Wallpaper Engine",
+    "playtime_forever": 3000,
+    "img_icon_url": "",
+    "playtime_2weeks": 30,
+    "rtime_last_played": 1765000000
+   },
+   {
+    "appid": 1172470,
+    "name": "Apex Legends",
+    "playtime_forever": 0,
+    "img_icon_url": ""
+   },
+   {
+    "appid": 2379780,
+    "name": "Balatro",
+    "playtime_forever": 1340,
+    "img_icon_url": "",
+    "playtime_2weeks": 60,
+    "rtime_last_played": 1765350000
+   }
+  ]
+ }
+}

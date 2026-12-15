@@ -5,6 +5,7 @@ import type {
   FeedbackKind,
   MoodAnswer,
   Pick,
+  PreviewImage,
   RecommendResult,
   TimeAnswer,
 } from '../../core/types';
@@ -68,12 +69,18 @@ interface Round {
   seed: string;
   shown: number[];
   allowTentative: boolean;
+  onlyInstalled: boolean;
 }
+
+// A UI preference, not a secret: fine in localStorage.
+const ONLY_INSTALLED_KEY = 'playtonight.onlyInstalled';
 
 type Phase = 'ask' | 'result' | 'skipped';
 
-export function Picker() {
+export function Picker({ installAvailable }: { installAvailable: boolean }) {
   const [answers, setAnswers] = useState<Partial<Answers>>({});
+  const [onlyInstalledPref, setOnlyInstalledPref] = useState(() => localStorage.getItem(ONLY_INSTALLED_KEY) === '1');
+  const onlyInstalled = installAvailable && onlyInstalledPref;
   const [phase, setPhase] = useState<Phase>('ask');
   const [round, setRound] = useState<Round | null>(null);
   const [result, setResult] = useState<RecommendResult | null>(null);
@@ -104,7 +111,7 @@ export function Picker() {
   }
 
   function start() {
-    void fetchPick({ seed: `${Date.now()}`, shown: [], allowTentative: false });
+    void fetchPick({ seed: `${Date.now()}`, shown: [], allowTentative: false, onlyInstalled });
   }
 
   function changeAnswers() {
@@ -137,6 +144,19 @@ export function Picker() {
         <Choice name="time" legend="How much time?" options={TIME} value={answers.time} onChange={(time) => setAnswers({ ...answers, time })} />
         <Choice name="effort" legend="How much effort?" options={EFFORT} value={answers.effort} onChange={(effort) => setAnswers({ ...answers, effort })} />
         <Choice name="mood" legend="What do you want from it?" options={MOOD} value={answers.mood} onChange={(mood) => setAnswers({ ...answers, mood })} />
+        {installAvailable && (
+          <label className="toggle">
+            <input
+              type="checkbox"
+              checked={onlyInstalledPref}
+              onChange={(e) => {
+                setOnlyInstalledPref(e.target.checked);
+                localStorage.setItem(ONLY_INSTALLED_KEY, e.target.checked ? '1' : '0');
+              }}
+            />
+            <span>Only installed games</span>
+          </label>
+        )}
         {error && (
           <p role="alert" className="notice error">
             {error}
@@ -149,7 +169,7 @@ export function Picker() {
     );
   }
 
-  const summary = `${TIME.find(([v]) => v === complete.time)![1]} · ${EFFORT.find(([v]) => v === complete.effort)![1]} · ${MOOD.find(([v]) => v === complete.mood)![1]}`;
+  const summary = `${TIME.find(([v]) => v === complete.time)![1]} · ${EFFORT.find(([v]) => v === complete.effort)![1]} · ${MOOD.find(([v]) => v === complete.mood)![1]}${round.onlyInstalled ? ' · installed only' : ''}`;
 
   return (
     <section aria-live="polite">
@@ -165,6 +185,7 @@ export function Picker() {
           key={result.pick.appId}
           headingRef={resultHeading}
           pick={result.pick}
+          images={result.images ?? []}
           explanation={result.explanation}
           caveats={result.caveatText}
           answers={complete}
@@ -200,11 +221,16 @@ export function Picker() {
           </h2>
           <p>
             {round.shown.length > 0
-              ? 'No other games in your library match these answers. Rather than repeat a card, we’ll stop here.'
-              : 'Nothing in your library matches these answers with what we know so far.'}
+              ? `No other ${round.onlyInstalled ? 'installed ' : ''}games match these answers. Rather than repeat a card, we’ll stop here.`
+              : `Nothing ${round.onlyInstalled ? 'installed ' : 'in your library '}matches these answers with what we know so far.`}
           </p>
           <div className="actions">
-            <button type="button" className="primary" onClick={changeAnswers}>
+            {round.onlyInstalled && (
+              <button type="button" className="primary" disabled={busy} onClick={() => void fetchPick({ ...round, onlyInstalled: false })}>
+                Include games that aren’t installed
+              </button>
+            )}
+            <button type="button" className={round.onlyInstalled ? 'ghost' : 'primary'} onClick={changeAnswers}>
               Change answers
             </button>
             <button type="button" className="ghost" onClick={() => setPhase('skipped')}>
@@ -228,14 +254,33 @@ export function Picker() {
   );
 }
 
+/** Tries each candidate image in turn; renders nothing if none loads (e.g. offline). */
+function Thumb({ images }: { images: PreviewImage[] }) {
+  const [index, setIndex] = useState(0);
+  const img = images[index];
+  if (!img) return null;
+  return (
+    <img
+      className={`thumb ${img.kind}`}
+      src={img.url}
+      alt=""
+      loading="eager"
+      decoding="async"
+      referrerPolicy="no-referrer"
+      onError={() => setIndex((i) => i + 1)}
+    />
+  );
+}
+
 function PickCard(props: {
   pick: Pick;
+  images: PreviewImage[];
   explanation: string;
   caveats: string[];
   answers: Answers;
   headingRef: React.RefObject<HTMLHeadingElement | null>;
 }) {
-  const { pick, answers, explanation, caveats, headingRef } = props;
+  const { pick, answers, explanation, caveats, headingRef, images } = props;
   const [given, setGiven] = useState<FeedbackKind | null>(null);
   const [easyAnswered, setEasyAnswered] = useState<boolean | null>(null);
   const [sessionAnswered, setSessionAnswered] = useState<number | null>(null);
@@ -255,11 +300,20 @@ function PickCard(props: {
 
   return (
     <article className={pick.tentative ? 'card pick tentative' : 'card pick'} aria-labelledby="pick-title">
-      {pick.tentative && <p className="badge warn">Tentative pick</p>}
-      <h2 id="pick-title" ref={headingRef} tabIndex={-1}>
-        {pick.title}
-      </h2>
-      {pick.mode && <p className="badge">{MODE_LABEL[pick.mode]}</p>}
+      <div className="pick-head">
+        <Thumb images={images} />
+        <div>
+          {pick.tentative && <p className="badge warn">Tentative pick</p>}
+          <h2 id="pick-title" ref={headingRef} tabIndex={-1}>
+            {pick.title}
+          </h2>
+          <p className="badges">
+            {pick.installed === true && <span className="badge installed">Installed</span>}
+            {pick.installed === false && <span className="badge muted-badge">Not installed</span>}
+            {pick.mode && <span className="badge">{MODE_LABEL[pick.mode]}</span>}
+          </p>
+        </div>
+      </div>
       {explanation && <p className="reason">{explanation}</p>}
       {caveats.length > 0 && (
         <ul className="caveats" aria-label="What we don't know">

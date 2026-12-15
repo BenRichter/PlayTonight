@@ -124,6 +124,24 @@ export function Settings(props: { status: AppStatus; onStatus: (s: AppStatus) =>
       </div>
 
       <div className="panel">
+        <h3>Installed games</h3>
+        {status.install.available ? (
+          <p>
+            {status.install.installedCount} installed in {status.install.libraries} library folder
+            {status.install.libraries === 1 ? '' : 's'}
+            {status.mode === 'demo' ? ' (demo data)' : ''}.
+          </p>
+        ) : (
+          <p className="muted">Unknown.</p>
+        )}
+        {status.install.note && <p className="notice">{status.install.note}</p>}
+        <p className="muted small">
+          Read from the local Steam client's manifest files on this computer (no API, nothing uploaded). Updates within
+          about 30 seconds after you install or uninstall a game.
+        </p>
+      </div>
+
+      <div className="panel">
         <h3>API keys</h3>
         <p className="muted small">
           Kept by the local server only (<code>data/secrets.json</code>, readable by your user only). The browser can set

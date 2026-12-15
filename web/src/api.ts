@@ -26,7 +26,7 @@ export const api = {
     call<{ report: SyncReport; status: AppStatus }>('POST', '/api/setup', body),
   sync: () => call<{ report: SyncReport; status: AppStatus }>('POST', '/api/sync'),
   reset: () => call<AppStatus>('POST', '/api/reset'),
-  recommend: (body: { answers: Answers; shown: number[]; allowTentative: boolean; seed: string }) =>
+  recommend: (body: { answers: Answers; shown: number[]; allowTentative: boolean; onlyInstalled: boolean; seed: string }) =>
     call<RecommendResult>('POST', '/api/recommend', body),
   feedback: (body: { appId: number; kind: FeedbackKind; answers: Answers; mode: PlayMode | null }) =>
     call<{ ok: true }>('POST', '/api/feedback', body),

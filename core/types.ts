@@ -39,6 +39,8 @@ export interface GameMetadata {
   /** Raw provider mode labels, for transparency. */
   rawModes: string[];
   summary: string | null;
+  /** IGDB cover image id, used for a small preview. */
+  coverImageId: string | null;
   status: EnrichmentStatus;
   attempts: number;
   lastError: string | null;
@@ -75,6 +77,8 @@ export interface GameRecord {
   game: OwnedGame;
   metadata: GameMetadata | null;
   user: UserState;
+  /** From the local Steam client's manifests. `null`/absent = unknown (no client found). */
+  installed?: boolean | null;
 }
 
 export type ReasonCode =
@@ -112,14 +116,29 @@ export interface Pick {
   reasons: Reason[];
   caveats: CaveatCode[];
   tentative: boolean;
+  /** Known install state, or null when the local Steam client couldn't be read. */
+  installed: boolean | null;
   /** True when the card should offer a one-tap "Easy to stop?" correction. */
   askEasyToStop: boolean;
   /** True when the card should offer a one-tap session-length correction. */
   askSessionLength: boolean;
 }
 
+/** Candidate preview images, best first. The client falls back down the list if one fails to load. */
+export interface PreviewImage {
+  url: string;
+  kind: 'capsule' | 'cover';
+}
+
 export type RecommendResult =
-  | { kind: 'pick'; pick: Pick; explanation: string; caveatText: string[]; remaining: number }
+  | {
+      kind: 'pick';
+      pick: Pick;
+      explanation: string;
+      caveatText: string[];
+      remaining: number;
+      images?: PreviewImage[];
+    }
   | { kind: 'no_confirmed_fit'; tentativeAvailable: boolean }
   | { kind: 'exhausted' }
   | { kind: 'empty_library' };
@@ -150,6 +169,7 @@ export interface AppStatus {
   gameCount: number;
   lastSync: SyncReport | null;
   coverage: CoverageReport;
+  install: { available: boolean; installedCount: number; libraries: number; note: string | null };
   steamKeyConfigured: boolean;
   igdbConfigured: boolean;
   /** Where each key comes from. Values are never exposed. */

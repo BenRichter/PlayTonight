@@ -7,6 +7,7 @@ import { createApi } from './app';
 import { CredentialStore } from './credentials';
 import { EnrichmentWorker } from './enrichment';
 import { FixtureMetadataProvider, IgdbClient } from './igdb';
+import { FixtureInstallSource, SteamClientInstallSource } from './installed';
 import { FixtureLibraryProvider, SteamApiClient } from './steam';
 import { Store } from './store';
 
@@ -32,6 +33,10 @@ const api = createApi({
   credentials,
   demoLibrary: new FixtureLibraryProvider(join(root, 'fixtures', 'demo-owned-games.json')),
   demoMetadata: new FixtureMetadataProvider(join(root, 'fixtures', 'demo-igdb.json')),
+  installSource: new SteamClientInstallSource(),
+  demoInstall: new FixtureInstallSource(
+    (JSON.parse(readFileSync(join(root, 'fixtures', 'demo-installed.json'), 'utf8')) as { installed: number[] }).installed,
+  ),
   makeSteam: (key) => new SteamApiClient(key),
   makeIgdb: (clientId, clientSecret) => new IgdbClient({ clientId, clientSecret }),
 });

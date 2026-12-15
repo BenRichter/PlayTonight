@@ -78,13 +78,30 @@ knows less about each game.
 
 1. **Setup** – *Try demo* or enter a SteamID64. The whole library is imported; nothing to tag.
 2. **Three questions** – time (15 / 30 / 60+ / might be interrupted), effort, mood.
-3. **One card** – title, a reason built only from signals the ranking actually used,
+3. **One card** – a small preview image (Steam store capsule, falling back to the header or
+   the IGDB cover; loaded by the browser straight from the CDN, hidden when offline), title, a reason built only from signals the ranking actually used,
    and visible caveats for important unknowns.
 4. **Another pick** keeps the answers and never repeats a title in the round; when
    nothing suitable is left it says so instead of recycling. **Skip tonight** ends it.
 5. **Optional feedback** – Good fit / Too much effort / Wrong mood / Too hard to stop /
    Hide this game – plus one-tap facts (“Easy to stop?”, “A session needs about …”)
    when those are unknown. This is how the app learns what APIs can't tell it.
+
+### Installed games
+
+The Steam Web API can't tell what's installed, so the local server reads the Steam client's own
+files on this computer (read-only, nothing uploaded):
+`steamapps/libraryfolders.vdf` for all library folders (including external drives) and each
+`appmanifest_<AppID>.acf`; a game counts as installed when its `StateFlags` has the
+*fully installed* bit. Default locations: macOS `~/Library/Application Support/Steam`,
+Windows `C:\Program Files (x86)\Steam`, Linux `~/.steam/steam` / `~/.local/share/Steam` /
+Flatpak; override with `STEAM_PATH`. Results are cached for 30 s.
+
+- The card shows **Installed** / **Not installed** when this is known (nothing when no client is found).
+- **Only installed games** (checkbox under the questions) excludes everything not known to be
+  installed. When nothing installed fits, one tap widens the round to the whole library.
+- Install state does not change the score.
+- The demo uses `fixtures/demo-installed.json`.
 
 Import status, sync and hidden games live under **Library & settings**, not on the picker.
 
@@ -114,6 +131,7 @@ Import status, sync and hidden games live under **Library & settings**, not on t
 | Kind | Examples | Source | How it's used |
 | --- | --- | --- | --- |
 | **Known fact** | Owned, total playtime, played in last 2 weeks | Steam | Familiarity (a *weak* boost, only for low/some effort) |
+| **Known fact** | Installed (fully installed per local manifest) | Steam client files | Card hint; optional “only installed” filter |
 | **Known fact** | Lists single-player / co-op / multiplayer | IGDB game modes | Hard requirement for “Play with someone” |
 | **Known fact** | Easy to stop, minimum session length, good fit for a time slot | **You** (one-tap facts, feedback) | Verifies short/interruptible fits; excludes too-long sessions |
 | **Hint** | Genres, themes | IGDB | Mood match only, via editable mappings in `core/config.ts`. Never treated as difficulty or “relaxing” facts |
@@ -151,6 +169,8 @@ server/
   igdb.ts      IGDB adapter (+ fixture provider for the demo)
   enrichment.ts background worker
   credentials.ts API keys (.env or 0600 secrets file), write-only
+  installed.ts local Steam client scan (VDF/ACF), install state
+  images.ts    preview image URLs
   app.ts       JSON API (+ local-only request guard)
   index.ts     HTTP server (Vite middleware in dev, static dist in prod)
 web/src/       React UI (Setup, Picker, Settings)

@@ -25,7 +25,8 @@ export type ExclusionCode =
   | 'no_multiplayer_evidence'
   | 'hard_to_stop'
   | 'session_too_long'
-  | 'nothing_in_favour';
+  | 'nothing_in_favour'
+  | 'not_installed';
 
 export interface RankInput {
   records: GameRecord[];
@@ -36,6 +37,8 @@ export interface RankInput {
   seed?: string;
   /** Current time (ms) for feedback decay. Omitted → feedback does not decay. */
   now?: number;
+  /** Only games known to be installed. Unknown install state counts as not installed. */
+  onlyInstalled?: boolean;
 }
 
 export interface RankOutput {
@@ -95,13 +98,19 @@ interface Evaluated {
   verified: boolean;
 }
 
-function evaluate(rec: GameRecord, answers: Answers, now: number | undefined): Evaluated | ExclusionCode {
+function evaluate(
+  rec: GameRecord,
+  answers: Answers,
+  now: number | undefined,
+  onlyInstalled: boolean,
+): Evaluated | ExclusionCode {
   const s = deriveSignals(rec);
   const { facts } = s;
   const { time, effort, mood } = answers;
 
   // ---- Constraints (before scoring) ----
   if (facts.hidden) return 'hidden';
+  if (onlyInstalled && rec.installed !== true) return 'not_installed';
 
   if (mood === 'social') {
     const modes = facts.modes?.value ?? [];
@@ -220,6 +229,7 @@ function evaluate(rec: GameRecord, answers: Answers, now: number | undefined): E
       reasons,
       caveats,
       tentative: !verified,
+      installed: rec.installed ?? null,
       askEasyToStop: !facts.easyToStop,
       askSessionLength: !facts.minSessionMinutes && (time === '15' || time === '30'),
     },
@@ -238,7 +248,7 @@ export function rank(input: RankInput): RankOutput {
       excluded.set(rec.game.appId, 'already_shown');
       continue;
     }
-    const r = evaluate(rec, input.answers, input.now);
+    const r = evaluate(rec, input.answers, input.now, input.onlyInstalled === true);
     if (typeof r === 'string') excluded.set(rec.game.appId, r);
     else (r.verified ? confirmed : tentative).push(r.pick);
   }

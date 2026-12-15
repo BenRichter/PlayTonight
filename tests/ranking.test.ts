@@ -89,8 +89,8 @@ describe('interruptible and short sessions', () => {
     expect(r.pick.tentative).toBe(true);
     expect(r.pick.caveats).toEqual(expect.arrayContaining(['tentative', 'unknown_stop_behavior']));
     expect(r.pick.askEasyToStop).toBe(true);
-    expect(r.explanation.toLowerCase()).not.toMatch(/easy to (stop|pause)|save|quick|installed/);
-    expect(r.caveatText.join(' ')).toMatch(/don't know whether it's easy to stop/);
+    expect(r.reasonText.join(' ').toLowerCase()).not.toMatch(/easy to (stop|pause)|save|quick|installed/);
+    expect(r.caveatText).toContain('Not known if easy to stop');
   });
 
   it('the same for 15 minutes with unknown session length', () => {
@@ -104,7 +104,7 @@ describe('interruptible and short sessions', () => {
     expect(r.kind === 'pick' && r.pick.appId).toBe(g.game.appId);
     if (r.kind === 'pick') {
       expect(r.pick.tentative).toBe(false);
-      expect(r.explanation).toMatch(/you told us it is easy to stop/);
+      expect(r.reasonText).toContain('You said: easy to stop');
     }
   });
 
@@ -189,7 +189,7 @@ describe('scoring', () => {
     const g = game({ playtime: 50, genres: ['Puzzle'], feedback: [{ kind: 'good_fit', answers: ans('15', 'none', 'unwind'), mode: null }] });
     const r = recommend({ records: [g], answers: ans('15', 'none', 'unwind'), shown: [], allowTentative: false });
     expect(r.kind).toBe('pick');
-    if (r.kind === 'pick') expect(r.explanation).toMatch(/good fit for a similar evening/);
+    if (r.kind === 'pick') expect(r.reasonText).toContain('Good fit on a similar evening');
   });
 
   it('is deterministic for the same input', () => {
@@ -201,13 +201,23 @@ describe('scoring', () => {
 });
 
 describe('explanations', () => {
+  it('lists mood hints as hints, with the matching tags', () => {
+    const g = game({ playtime: 5, recent: 5, genres: ['Puzzle', 'Simulator'], themes: ['Sandbox'] });
+    const r = recommend({ records: [g], answers: ans('60', 'none', 'unwind'), shown: [], allowTentative: false });
+    expect(r.kind === 'pick' && r.reasonText).toEqual([
+      'Played recently',
+      'Genre often fits unwinding: Puzzle, Simulator',
+      'Themes lean to unwinding: Sandbox',
+    ]);
+  });
+
   it('mentions only the signals that were used', () => {
     const g = game({ playtime: 300, genres: ['Strategy'], modes: ['solo', 'multiplayer'] });
     const r = recommend({ records: [g], answers: ans('60', 'none', 'social'), shown: [], allowTentative: false });
     expect(r.kind).toBe('pick');
     if (r.kind !== 'pick') return;
-    expect(r.explanation).toBe("You've played this before, and it lists a multiplayer mode.");
-    expect(r.caveatText.join(' ')).toMatch(/doesn't confirm you can invite a friend/);
+    expect(r.reasonText).toEqual(['Played before', 'Has a multiplayer mode']);
+    expect(r.caveatText.join(' ')).toMatch(/playing with a friend not confirmed/);
   });
 
   it('flags missing metadata as a caveat', () => {

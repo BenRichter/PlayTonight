@@ -134,7 +134,8 @@ export type RecommendResult =
   | {
       kind: 'pick';
       pick: Pick;
-      explanation: string;
+      /** Short reasons for the list on the card. */
+      reasonText: string[];
       caveatText: string[];
       remaining: number;
       images?: PreviewImage[];

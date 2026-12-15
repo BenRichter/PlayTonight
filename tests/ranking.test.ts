@@ -216,3 +216,51 @@ describe('explanations', () => {
     expect(r.kind === 'pick' && r.pick.caveats).toContain('metadata_pending');
   });
 });
+
+describe('feedback decay', () => {
+  const NOW = Date.parse('2026-12-15T00:00:00Z');
+  const daysAgo = (d: number) => new Date(NOW - d * 86_400_000).toISOString();
+  const withAge = (rec: GameRecord, days: number): GameRecord => ({
+    ...rec,
+    user: { ...rec.user, feedback: rec.user.feedback.map((f) => ({ ...f, createdAt: daysAgo(days) })) },
+  });
+  const wrongMood = { kind: 'wrong_mood' as const, answers: ans('60', 'some', 'unwind'), mode: null };
+
+  it('fresh feedback counts fully, halves after the half-life, and fades out', () => {
+    const twin = game({ genres: ['Puzzle'] });
+    const score = (days: number) => {
+      const g = withAge(game({ genres: ['Puzzle'], feedback: [wrongMood] }), days);
+      const out = rank({ records: [g, twin], answers: ans('60', 'some', 'unwind'), shown: [], now: NOW });
+      return out.confirmed.find((p) => p.appId === g.game.appId)!.score - out.confirmed.find((p) => p.appId === twin.game.appId)!.score;
+    };
+    expect(score(0)).toBeCloseTo(-2.0);
+    expect(score(90)).toBeCloseTo(-1.0);
+    expect(score(365)).toBe(0); // below the minimum weight → ignored
+  });
+
+  it('without a clock, feedback does not decay (deterministic tests)', () => {
+    const g = withAge(game({ genres: ['Puzzle'], feedback: [wrongMood] }), 1000);
+    const twin = game({ genres: ['Puzzle'] });
+    const out = rank({ records: [g, twin], answers: ans('60', 'some', 'unwind'), shown: [] });
+    expect(out.confirmed[0]!.appId).toBe(twin.game.appId);
+  });
+
+  it('a faded "good fit" no longer appears as a reason, but still verifies the time slot', () => {
+    const goodFit = { kind: 'good_fit' as const, answers: ans('15', 'none', 'unwind'), mode: null };
+    const g = withAge(game({ playtime: 10, genres: ['Puzzle'], feedback: [goodFit] }), 800);
+    const r = recommend({ records: [g], answers: ans('15', 'none', 'unwind'), shown: [], allowTentative: false, now: NOW });
+    expect(r.kind).toBe('pick');
+    if (r.kind === 'pick') {
+      expect(r.pick.tentative).toBe(false);
+      expect(r.pick.reasons.map((x) => x.code)).not.toContain('good_fit_similar');
+    }
+  });
+
+  it('a newer opinion outweighs an older contrary one', () => {
+    const old = withAge(game({ genres: ['Puzzle'], feedback: [wrongMood] }), 200);
+    const fresh = game({ genres: ['Puzzle'], feedback: [wrongMood] });
+    const freshAged = withAge(fresh, 1);
+    const out = rank({ records: [old, freshAged], answers: ans('60', 'some', 'unwind'), shown: [], now: NOW });
+    expect(out.confirmed[0]!.appId).toBe(old.game.appId);
+  });
+});

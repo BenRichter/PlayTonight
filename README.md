@@ -85,7 +85,8 @@ Import status, sync and hidden games live under **Library & settings**, not on t
   No title matching.
 - Runs in the background; previously played games first. Status per game:
   `pending` / `enriched` / `unmatched` / `error` (temporary). Unmatched IDs are cached
-  and not re-queried. Bounded concurrency (2 batches), ~4 req/s throttle, exponential
+  for 30 days, then looked up again (IGDB adds Steam mappings over time); *Library → Retry lookups*
+  requeues unmatched and failed games immediately. Bounded concurrency (2 batches), ~4 req/s throttle, exponential
   backoff on temporary errors, one token refresh on 401. Pending work resumes on restart.
 
 ## Known vs. inferred vs. unknown
@@ -110,6 +111,9 @@ Hard rules:
   15/30 min) but not elsewhere. “Hide this game” removes it everywhere (undo in settings).
 - “Too much effort” only applies when you want the same or less effort than when you said it.
   Feedback given on a known mode (e.g. multiplayer) doesn't apply to a different known mode.
+- Feedback fades: Good fit / Too much effort / Wrong mood lose half their weight every 90 days
+  and are ignored once below 15 % (`FEEDBACK_DECAY` in `core/config.ts`). Explicit facts — hidden,
+  easy to stop, session length, and a time slot you confirmed as a good fit — don't decay.
 
 ## Code map
 

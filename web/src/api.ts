@@ -32,6 +32,7 @@ export const api = {
     call<{ ok: true }>('POST', '/api/feedback', body),
   facts: (body: { appId: number; easyToStop?: boolean; minSessionMinutes?: number }) =>
     call<{ ok: true }>('POST', '/api/facts', body),
+  retryLookups: () => call<{ queued: number; status: AppStatus }>('POST', '/api/enrichment/retry'),
   hidden: () => call<Array<{ appId: number; title: string }>>('GET', '/api/hidden'),
   unhide: (appId: number) => call<{ ok: true }>('POST', '/api/unhide', { appId }),
 };

@@ -152,6 +152,7 @@ export function createApi(deps: AppDeps) {
         shown,
         allowTentative: body.allowTentative === true,
         seed: typeof body.seed === 'string' ? body.seed.slice(0, 64) : undefined,
+        now: now().getTime(),
       });
     },
 
@@ -181,6 +182,11 @@ export function createApi(deps: AppDeps) {
       }
       store.setOverrides(appId, o, now().toISOString());
       return { ok: true };
+    },
+
+    'POST /api/enrichment/retry': () => {
+      if (!worker.coverage().providerAvailable) throw new HttpError(409, 'No metadata provider configured.');
+      return { queued: worker.retryLookups(), status: status() };
     },
 
     'GET /api/hidden': () => store.hiddenGames(),

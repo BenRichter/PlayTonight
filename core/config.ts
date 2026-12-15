@@ -44,6 +44,13 @@ export const WEIGHTS = {
   userSaidSessionFits: 0.8,
 } as const;
 
+/**
+ * Feedback decay. Mood/effort/good-fit feedback loses half its weight every
+ * `halfLifeDays`; below `minWeight` it is ignored. Facts you set explicitly
+ * (hide, easy to stop, session length) never decay.
+ */
+export const FEEDBACK_DECAY = { halfLifeDays: 90, minWeight: 0.15 } as const;
+
 /** Mood mappings, keyed by IGDB genre / theme names. Edit freely. */
 export const MOOD_GENRES: Record<MoodAnswer, string[]> = {
   unwind: ['Puzzle', 'Simulator', 'Card & Board Game', 'Point-and-click', 'Music', 'Quiz/Trivia'],

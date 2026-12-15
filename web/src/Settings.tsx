@@ -41,6 +41,19 @@ export function Settings(props: { status: AppStatus; onStatus: (s: AppStatus) =>
     props.onStatus(await api.reset());
   }
 
+  async function retryLookups() {
+    setBusy(true);
+    try {
+      const { queued, status: next } = await api.retryLookups();
+      setMessage(`Looking up ${queued} game${queued === 1 ? '' : 's'} again.`);
+      props.onStatus(next);
+    } catch (e) {
+      setMessage(e instanceof ApiError ? e.message : 'Retry failed.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function unhide(appId: number) {
     await api.unhide(appId);
     setHidden((h) => h.filter((g) => g.appId !== appId));
@@ -98,7 +111,15 @@ export function Settings(props: { status: AppStatus; onStatus: (s: AppStatus) =>
             <dd>{cov.error}</dd>
           </div>
         </dl>
-        <p className="muted small">The picker works while this runs; unknown games just get fewer reasons.</p>
+        <p className="muted small">
+          The picker works while this runs; unknown games just get fewer reasons. Games not found are checked again
+          automatically after 30 days.
+        </p>
+        {cov.providerAvailable && cov.unmatched + cov.error > 0 && (
+          <button type="button" className="ghost" disabled={busy || cov.running} onClick={() => void retryLookups()}>
+            Retry {cov.unmatched + cov.error} lookup{cov.unmatched + cov.error === 1 ? '' : 's'} now
+          </button>
+        )}
       </div>
 
       <div className="panel">

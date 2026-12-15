@@ -133,6 +133,16 @@ describe('demo flow without any credentials', () => {
     expect(store.feedbackCount()).toBe(1);
   });
 
+  it('retries unmatched lookups on request', async () => {
+    await post('/api/setup', { mode: 'demo' });
+    await worker.idle();
+    const r = await post<{ queued: number; status: AppStatus }>('/api/enrichment/retry');
+    expect(r.status).toBe(200);
+    expect(r.data.queued).toBe(2);
+    await worker.idle();
+    expect(store.coverage()).toMatchObject({ enriched: 20, unmatched: 2, pending: 0 });
+  });
+
   it('refuses Steam import without a key, and validates input', async () => {
     expect((await post('/api/setup', { mode: 'steam', steamId: '123' })).status).toBe(400);
     expect((await post('/api/setup', { mode: 'steam', steamId: '76561197960287930' })).status).toBe(409);

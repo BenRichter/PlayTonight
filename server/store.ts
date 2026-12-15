@@ -208,7 +208,8 @@ export class Store {
 
   // ---------- metadata / enrichment queue ----------
   /**
-   * Next App IDs due for enrichment: pending, or temporary errors whose backoff expired.
+   * Next App IDs due for enrichment: pending first, then temporary errors whose backoff
+   * expired and unmatched games whose re-check time has come (IGDB adds mappings over time).
    * Previously played games first, so the picker becomes useful early.
    */
   dueForEnrichment(limit: number, nowMs: number, exclude: Iterable<number> = []): number[] {
@@ -216,9 +217,9 @@ export class Store {
     const rows = this.db
       .prepare(
         `SELECT m.app_id FROM game_metadata m JOIN owned_games g ON g.app_id = m.app_id
-         WHERE (m.status = 'pending' OR (m.status = 'error' AND m.next_attempt_at <= ?))
+         WHERE (m.status = 'pending' OR (m.status IN ('error', 'unmatched') AND m.next_attempt_at <= ?))
          ${ex.length ? `AND m.app_id NOT IN (${ex.map(() => '?').join(',')})` : ''}
-         ORDER BY (COALESCE(g.playtime_forever, 0) > 0) DESC, COALESCE(g.last_played_at, 0) DESC,
+         ORDER BY (m.status = 'pending') DESC, (COALESCE(g.playtime_forever, 0) > 0) DESC, COALESCE(g.last_played_at, 0) DESC,
                   COALESCE(g.playtime_forever, 0) DESC, m.app_id
          LIMIT ?`,
       )
@@ -255,10 +256,25 @@ export class Store {
       );
   }
 
-  markUnmatched(appId: number, provider: string, at: string): void {
+  /** Cached as unmatched until `recheckAt` (ms), then looked up again. */
+  markUnmatched(appId: number, provider: string, recheckAt: number, at: string): void {
     this.db
-      .prepare(`UPDATE game_metadata SET provider = ?, status = 'unmatched', last_error = NULL, updated_at = ? WHERE app_id = ?`)
-      .run(provider, at, appId);
+      .prepare(
+        `UPDATE game_metadata SET provider = ?, status = 'unmatched', last_error = NULL, attempts = 0,
+           next_attempt_at = ?, updated_at = ? WHERE app_id = ?`,
+      )
+      .run(provider, recheckAt, at, appId);
+  }
+
+  /** Manual "retry lookups": unmatched and failed games go back to the queue now. */
+  requeueLookups(): number {
+    const r = this.db
+      .prepare(
+        `UPDATE game_metadata SET status = 'pending', attempts = 0, next_attempt_at = 0, last_error = NULL
+         WHERE status IN ('unmatched', 'error')`,
+      )
+      .run();
+    return Number(r.changes);
   }
 
   markError(appId: number, error: string, nextAttemptAt: number, at: string): void {

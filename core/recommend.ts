@@ -1,4 +1,4 @@
-import { caveatText, explain } from './explain';
+import { caveatText, reasonLines } from './explain';
 import { rank, type RankInput } from './rank';
 import type { RecommendResult } from './types';
 
@@ -22,7 +22,7 @@ export function recommend(input: RecommendInput): RecommendResult {
   return {
     kind: 'pick',
     pick,
-    explanation: explain(pick, input.answers.mood),
+    reasonText: reasonLines(pick, input.answers.mood),
     caveatText: caveatText(pick),
     /** More cards available in the current pool (confirmed, or tentative once asked for). */
     remaining: pool.length - 1,

@@ -1,7 +1,14 @@
 // Small inline stroke icons (24×24 viewBox). Decorative: always paired with a text label or aria-label.
-export type IconName = 'check' | 'frown' | 'battery' | 'hourglass' | 'eyeOff' | 'external' | 'play' | 'download';
+export type IconName = 'tick' | 'question' | 'check' | 'frown' | 'battery' | 'hourglass' | 'eyeOff' | 'external' | 'play' | 'download';
 
 const PATHS: Record<IconName, React.ReactNode> = {
+  tick: <path d="m5 12.5 4.5 4.5L19 7.5" />,
+  question: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M9.6 9.3a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.3-2.4 3.6M12 17h.01" />
+    </>
+  ),
   check: (
     <>
       <rect x="3" y="3" width="18" height="18" rx="3" />

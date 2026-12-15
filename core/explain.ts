@@ -1,62 +1,51 @@
-// Turns reason/caveat codes into text. Only mentions what the ranking actually used.
+// Turns reason/caveat codes into short list items. Only mentions what the ranking actually used.
 import type { CaveatCode, MoodAnswer, Pick, Reason } from './types';
 
 const MOOD_PHRASE: Record<MoodAnswer, string> = {
   unwind: 'unwinding',
   absorbed: 'getting absorbed',
   rush: 'a rush',
-  social: 'playing with someone',
+  social: 'playing together',
 };
 
-function reasonPhrase(r: Reason, mood: MoodAnswer, all: Reason[]): string | null {
+function reasonLine(r: Reason, mood: MoodAnswer, all: Reason[]): string | null {
   switch (r.code) {
     case 'played_before':
-      return all.some((x) => x.code === 'played_recently')
-        ? "you've played this recently"
-        : "you've played this before";
+      return all.some((x) => x.code === 'played_recently') ? 'Played recently' : 'Played before';
     case 'played_recently':
       return null; // folded into played_before
     case 'mood_genre':
-      return `its genre (${r.detail}) is often a match for ${MOOD_PHRASE[mood]}`;
+      return `Genre often fits ${MOOD_PHRASE[mood]}: ${r.detail}`;
     case 'mood_theme':
-      return `its themes (${r.detail}) lean towards ${MOOD_PHRASE[mood]}`;
+      return `Themes lean to ${MOOD_PHRASE[mood]}: ${r.detail}`;
     case 'has_coop':
-      return 'it lists a co-op mode';
+      return 'Has a co-op mode';
     case 'has_multiplayer':
-      return 'it lists a multiplayer mode';
+      return 'Has a multiplayer mode';
     case 'you_said_easy_to_stop':
-      return 'you told us it is easy to stop';
+      return 'You said: easy to stop';
     case 'you_said_session_fits':
-      return `you said a session takes about ${r.detail} min`;
+      return `You said: about ${r.detail} min per session`;
     case 'good_fit_similar':
-      return 'you rated it a good fit for a similar evening';
+      return 'Good fit on a similar evening';
     case 'good_fit_before':
-      return 'you rated it a good fit before';
+      return 'You rated it a good fit';
   }
 }
 
-function capitalize(s: string): string {
-  return s.charAt(0).toUpperCase() + s.slice(1);
-}
-
-export function explain(pick: Pick, mood: MoodAnswer): string {
-  const parts = pick.reasons
-    .map((r) => reasonPhrase(r, mood, pick.reasons))
-    .filter((p): p is string => p !== null);
-  if (parts.length === 0) return '';
-  const sentence =
-    parts.length === 1 ? parts[0]! : `${parts.slice(0, -1).join(', ')}, and ${parts[parts.length - 1]}`;
-  return `${capitalize(sentence)}.`;
+/** Short, list-ready reasons, in ranking order. */
+export function reasonLines(pick: Pick, mood: MoodAnswer): string[] {
+  return pick.reasons.map((r) => reasonLine(r, mood, pick.reasons)).filter((l): l is string => l !== null);
 }
 
 export const CAVEAT_TEXT: Record<CaveatCode, string> = {
-  tentative: "Tentative: not a confirmed fit for tonight's time.",
-  unknown_stop_behavior: "We don't know whether it's easy to stop or save mid-session.",
-  unknown_session_length: "We don't know how long a session usually takes.",
-  metadata_pending: 'Still looking up what kind of game this is.',
-  no_metadata: 'No genre or mode info found for this game, so the mood match is unchecked.',
-  multiplayer_not_coop: "Lists multiplayer, but that doesn't confirm you can invite a friend.",
-  hard_to_stop: "You said it's hard to stop.",
+  tentative: 'Tentative: not confirmed for this time',
+  unknown_stop_behavior: 'Not known if easy to stop',
+  unknown_session_length: 'Session length unknown',
+  metadata_pending: 'Game details still loading',
+  no_metadata: 'No genre/mode info: mood match unchecked',
+  multiplayer_not_coop: 'Multiplayer listed; playing with a friend not confirmed',
+  hard_to_stop: 'You said: hard to stop',
 };
 
 export function caveatText(pick: Pick): string[] {

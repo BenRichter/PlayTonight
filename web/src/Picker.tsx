@@ -183,7 +183,7 @@ export function Picker({ installAvailable }: { installAvailable: boolean }) {
           headingRef={resultHeading}
           pick={result.pick}
           images={result.images ?? []}
-          explanation={result.explanation}
+          reasons={result.reasonText}
           caveats={result.caveatText}
           answers={complete}
         />
@@ -273,12 +273,12 @@ function Thumb({ images }: { images: PreviewImage[] }) {
 function PickCard(props: {
   pick: Pick;
   images: PreviewImage[];
-  explanation: string;
+  reasons: string[];
   caveats: string[];
   answers: Answers;
   headingRef: React.RefObject<HTMLHeadingElement | null>;
 }) {
-  const { pick, answers, explanation, caveats, headingRef, images } = props;
+  const { pick, answers, reasons, caveats, headingRef, images } = props;
   const [given, setGiven] = useState<FeedbackKind | null>(null);
   const [easyAnswered, setEasyAnswered] = useState<boolean | null>(null);
   const [sessionAnswered, setSessionAnswered] = useState<number | null>(null);
@@ -324,11 +324,22 @@ function PickCard(props: {
           </p>
         </div>
       </div>
-      {explanation && <p className="reason">{explanation}</p>}
-      {caveats.length > 0 && (
-        <ul className="caveats" aria-label="What we don't know">
+      {(reasons.length > 0 || caveats.length > 0) && (
+        <ul className="why" aria-label="Why this pick">
+          {reasons.map((r) => (
+            <li key={r} className="why-reason">
+              <Icon name="tick" />
+              {r}
+            </li>
+          ))}
           {caveats.map((c) => (
-            <li key={c}>{c}</li>
+            <li key={c} className="why-caveat">
+              <Icon name="question" />
+              <span>
+                <span className="visually-hidden">Unknown: </span>
+                {c}
+              </span>
+            </li>
           ))}
         </ul>
       )}

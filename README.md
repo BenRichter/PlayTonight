@@ -45,7 +45,9 @@ npm run check
 2. **SteamID64:** shown on https://store.steampowered.com/account/ (“Steam-ID: 7656119…”).
 3. **Privacy:** Steam profile → Privacy settings → *Game details: Public*.
 4. *Optional, for genres/modes:* a Twitch application at https://dev.twitch.tv/console/apps
-   (redirect URL `http://localhost`) → Client ID + Client Secret.
+   (free Twitch account with 2FA; redirect URL `http://localhost` → *Add*; category *Application
+   Integration*; **Client Type: Confidential**, otherwise there is no secret) → *Manage* →
+   Client ID + *New Secret*.
 
 Enter the keys **in the app** (setup screen, or *Library → API keys*), or put them in `.env`.
 Once a Steam key is set, the demo is closed (its data is discarded, keys are kept) and

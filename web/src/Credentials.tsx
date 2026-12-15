@@ -137,12 +137,40 @@ export function TwitchKeyForm({ status, onStatus }: { status: AppStatus; onStatu
             onChange={(e) => setSecret(e.target.value)}
           />
           <p className="muted small">
-            Optional, for genres and modes. Register an app at{' '}
-            <a href="https://dev.twitch.tv/console/apps" target="_blank" rel="noreferrer">
-              dev.twitch.tv/console/apps
-            </a>{' '}
-            (redirect URL <code>http://localhost</code>).
+            Optional, for genres and play modes. IGDB is free for personal use; it only needs a Twitch account as a
+            developer login (no streaming).
           </p>
+          <details className="howto">
+            <summary>How to get these (about 5 minutes)</summary>
+            <ol className="small">
+              <li>Create a free Twitch account and turn on two-factor authentication (required for the developer console).</li>
+              <li>
+                Open{' '}
+                <a href="https://dev.twitch.tv/console/apps" target="_blank" rel="noreferrer">
+                  dev.twitch.tv/console/apps
+                </a>{' '}
+                → <em>Register Your Application</em>.
+              </li>
+              <li>
+                <strong>Name:</strong> anything, e.g. <code>PlayTonight</code>.
+              </li>
+              <li>
+                <strong>OAuth Redirect URLs:</strong> type <code>http://localhost</code> and click <em>Add</em>. IGDB
+                doesn’t use it, but the form requires one.
+              </li>
+              <li>
+                <strong>Category:</strong> <em>Application Integration</em>.
+              </li>
+              <li>
+                <strong>Client Type: Confidential</strong> — only confidential clients get a client secret. (Not
+                “Public”.)
+              </li>
+              <li>
+                Create, then open the app via <em>Manage</em>, copy the <strong>Client ID</strong>, click{' '}
+                <em>New Secret</em> and copy the <strong>Client Secret</strong> (shown once).
+              </li>
+            </ol>
+          </details>
           <button type="submit" className="primary" disabled={busy || !clientId.trim() || !secret.trim()}>
             Save
           </button>

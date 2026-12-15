@@ -39,28 +39,33 @@ export function App() {
   const needsSetup = status.mode === 'none' || status.gameCount === 0;
 
   return (
-    <div className="shell">
-      <header className="top">
-        <h1 className="brand">
-          <button type="button" className="linklike" onClick={() => setView('picker')}>
-            Play Tonight
-          </button>
-        </h1>
-        {!needsSetup && (
-          <nav aria-label="Main">
-            {view === 'picker' ? (
-              <button type="button" className="ghost" onClick={() => setView('settings')}>
-                Library &amp; settings
+    <>
+      <header className="topbar">
+        <div className="topbar-inner">
+          <p className="brand">Play Tonight</p>
+          {!needsSetup && (
+            <nav aria-label="Main" className="tabs">
+              <button
+                type="button"
+                className={view === 'picker' ? 'tab active' : 'tab'}
+                aria-current={view === 'picker' ? 'page' : undefined}
+                onClick={() => setView('picker')}
+              >
+                Tonight
               </button>
-            ) : (
-              <button type="button" className="ghost" onClick={() => setView('picker')}>
-                ← Back to picker
+              <button
+                type="button"
+                className={view === 'settings' ? 'tab active' : 'tab'}
+                aria-current={view === 'settings' ? 'page' : undefined}
+                onClick={() => setView('settings')}
+              >
+                Library
               </button>
-            )}
-          </nav>
-        )}
+            </nav>
+          )}
+        </div>
       </header>
-      <main>
+      <main className="shell">
         {needsSetup ? (
           <Setup status={status} onDone={setStatus} />
         ) : view === 'settings' ? (
@@ -69,6 +74,6 @@ export function App() {
           <Picker />
         )}
       </main>
-    </div>
+    </>
   );
 }

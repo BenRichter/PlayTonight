@@ -181,7 +181,6 @@ label { color: var(--text); }
 }
 
 /* ---- Steam links ---- */
-.steam-links { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 1rem 0 0; }
 .button-link {
   display: inline-block; padding: 0.45rem 0.95rem; border-radius: 3px; text-decoration: none;
   background: rgba(103, 193, 245, 0.1); color: var(--link); font-size: 0.925rem;
@@ -189,6 +188,19 @@ label { color: var(--text); }
 .button-link:hover { background: rgba(103, 193, 245, 0.2); color: var(--heading); }
 .primary-link { background: linear-gradient(90deg, #5c7e10 0%, #4a6b0b 100%); color: #fff; font-weight: 700; }
 .primary-link:hover { background: linear-gradient(90deg, #6a9112 0%, #557a0d 100%); color: #fff; }
+
+/* ---- Icons ---- */
+.icon { flex: none; }
+.with-icon { display: inline-flex; align-items: center; gap: 0.4rem; }
+.title-row { display: flex; align-items: flex-start; gap: 0.6rem; }
+.title-row h2 { margin-bottom: 0.4rem; }
+.icon-button {
+  flex: none; display: inline-flex; align-items: center; justify-content: center;
+  width: 2rem; height: 2rem; margin-top: 0.3rem; border-radius: 3px;
+  background: rgba(103, 193, 245, 0.1); color: var(--link);
+}
+.icon-button:hover { background: rgba(103, 193, 245, 0.22); color: var(--heading); }
+.actions .button-link { padding: 0.55rem 1.1rem; font-size: 1rem; }
 
 /* ---- Keys ---- */
 .howto { margin: 0.25rem 0 0.9rem; }

@@ -180,6 +180,16 @@ label { color: var(--text); }
   @keyframes pulse { 50% { opacity: 0.35; } }
 }
 
+/* ---- Steam links ---- */
+.steam-links { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 1rem 0 0; }
+.button-link {
+  display: inline-block; padding: 0.45rem 0.95rem; border-radius: 3px; text-decoration: none;
+  background: rgba(103, 193, 245, 0.1); color: var(--link); font-size: 0.925rem;
+}
+.button-link:hover { background: rgba(103, 193, 245, 0.2); color: var(--heading); }
+.primary-link { background: linear-gradient(90deg, #5c7e10 0%, #4a6b0b 100%); color: #fff; font-weight: 700; }
+.primary-link:hover { background: linear-gradient(90deg, #6a9112 0%, #557a0d 100%); color: #fff; }
+
 /* ---- Keys ---- */
 .howto { margin: 0.25rem 0 0.9rem; }
 .howto summary { cursor: pointer; color: var(--link); font-size: 0.9rem; }

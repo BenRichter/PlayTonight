@@ -105,6 +105,9 @@ Flatpak; override with `STEAM_PATH`. Results are cached for 30 s.
 - **Only installed games** (checkbox under the questions) excludes everything not known to be
   installed. When nothing installed fits, one tap widens the round to the whole library.
 - Install state does not change the score.
+- The card links to the game: **Play / Install / Open in Steam** (`steam://nav/games/details/<AppID>`,
+  opens the library page in the local client; shown only when a client was found) and the
+  **Steam Store page** in the browser. Nothing launches by itself.
 - The demo uses `fixtures/demo-installed.json`.
 
 Import status, sync and hidden games live under **Library & settings**, not on the picker.

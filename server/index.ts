@@ -1,9 +1,10 @@
 // Entry point: one local process serving the API and the web client.
 import { existsSync, readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
-import { extname, join, resolve } from 'node:path';
+import { dirname, extname, join, resolve } from 'node:path';
 import type { Connect } from 'vite';
 import { createApi } from './app';
+import { CredentialStore } from './credentials';
 import { EnrichmentWorker } from './enrichment';
 import { FixtureMetadataProvider, IgdbClient } from './igdb';
 import { FixtureLibraryProvider, SteamApiClient } from './steam';
@@ -17,18 +18,22 @@ const port = Number(env.PORT) || 8787;
 const host = '127.0.0.1'; // single-user, local only
 const prod = env.NODE_ENV === 'production';
 
-const store = new Store(env.DB_PATH || join(root, 'data', 'playtonight.db'));
+const dbPath = env.DB_PATH || join(root, 'data', 'playtonight.db');
+const store = new Store(dbPath);
+const credentials = new CredentialStore(env.SECRETS_PATH || join(dirname(dbPath), 'secrets.json'), {
+  steamApiKey: env.STEAM_API_KEY,
+  twitchClientId: env.TWITCH_CLIENT_ID,
+  twitchClientSecret: env.TWITCH_CLIENT_SECRET,
+});
 const worker = new EnrichmentWorker(store, null, null, { log: (m) => console.warn(`[enrichment] ${m}`) });
 const api = createApi({
   store,
   worker,
+  credentials,
   demoLibrary: new FixtureLibraryProvider(join(root, 'fixtures', 'demo-owned-games.json')),
   demoMetadata: new FixtureMetadataProvider(join(root, 'fixtures', 'demo-igdb.json')),
-  steamLibrary: env.STEAM_API_KEY ? new SteamApiClient(env.STEAM_API_KEY) : null,
-  igdb:
-    env.TWITCH_CLIENT_ID && env.TWITCH_CLIENT_SECRET
-      ? new IgdbClient({ clientId: env.TWITCH_CLIENT_ID, clientSecret: env.TWITCH_CLIENT_SECRET })
-      : null,
+  makeSteam: (key) => new SteamApiClient(key),
+  makeIgdb: (clientId, clientSecret) => new IgdbClient({ clientId, clientSecret }),
 });
 api.boot();
 

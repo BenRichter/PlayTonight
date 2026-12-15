@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { AppStatus } from '../../core/types';
 import { api, ApiError } from './api';
+import { SteamKeyForm, TwitchKeyForm } from './Credentials';
 
 export function Settings(props: { status: AppStatus; onStatus: (s: AppStatus) => void; refresh: () => Promise<void> }) {
   const { status, refresh } = props;
@@ -39,6 +40,19 @@ export function Settings(props: { status: AppStatus; onStatus: (s: AppStatus) =>
   async function reset() {
     if (!window.confirm('Start over? This clears the library, feedback and hidden games on this machine.')) return;
     props.onStatus(await api.reset());
+  }
+
+  async function retryLookups() {
+    setBusy(true);
+    try {
+      const { queued, status: next } = await api.retryLookups();
+      setMessage(`Looking up ${queued} game${queued === 1 ? '' : 's'} again.`);
+      props.onStatus(next);
+    } catch (e) {
+      setMessage(e instanceof ApiError ? e.message : 'Retry failed.');
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function unhide(appId: number) {
@@ -98,7 +112,27 @@ export function Settings(props: { status: AppStatus; onStatus: (s: AppStatus) =>
             <dd>{cov.error}</dd>
           </div>
         </dl>
-        <p className="muted small">The picker works while this runs; unknown games just get fewer reasons.</p>
+        <p className="muted small">
+          The picker works while this runs; unknown games just get fewer reasons. Games not found are checked again
+          automatically after 30 days.
+        </p>
+        {cov.providerAvailable && cov.unmatched + cov.error > 0 && (
+          <button type="button" className="ghost" disabled={busy || cov.running} onClick={() => void retryLookups()}>
+            Retry {cov.unmatched + cov.error} lookup{cov.unmatched + cov.error === 1 ? '' : 's'} now
+          </button>
+        )}
+      </div>
+
+      <div className="panel">
+        <h3>API keys</h3>
+        <p className="muted small">
+          Kept by the local server only (<code>data/secrets.json</code>, readable by your user only). The browser can set
+          or remove them but never read them back.
+        </p>
+        <h4>Steam</h4>
+        <SteamKeyForm status={status} onStatus={props.onStatus} />
+        <h4>IGDB (via Twitch)</h4>
+        <TwitchKeyForm status={status} onStatus={props.onStatus} />
       </div>
 
       <div className="panel">
@@ -121,7 +155,7 @@ export function Settings(props: { status: AppStatus; onStatus: (s: AppStatus) =>
 
       <div className="panel">
         <h3>Start over</h3>
-        <p className="muted small">Leave the demo or switch accounts. Clears local data.</p>
+        <p className="muted small">Leave the demo or switch accounts. Clears library, feedback and hidden games; API keys are kept.</p>
         <button type="button" className="ghost danger" onClick={() => void reset()}>
           Start over
         </button>

@@ -3,7 +3,10 @@ import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { Answers, AppStatus, RecommendResult } from '../core/types';
+import { request } from 'node:http';
 import { createApi } from '../server/app';
+import { CredentialStore } from '../server/credentials';
+import type { LibraryProvider } from '../server/steam';
 import { EnrichmentWorker } from '../server/enrichment';
 import { FixtureMetadataProvider } from '../server/igdb';
 import { FixtureLibraryProvider } from '../server/steam';
@@ -15,17 +18,29 @@ let server: Server;
 let base: string;
 let worker: EnrichmentWorker;
 let store: Store;
+let credentials: CredentialStore;
+const steamKeysUsed: string[] = [];
+const fakeSteam = (key: string): LibraryProvider => ({
+  getOwnedGames: async () => {
+    steamKeysUsed.push(key);
+    return { response: { games: [{ appid: 620, name: 'Portal 2', playtime_forever: 30 }] } };
+  },
+});
+const STEAM_KEY = 'ABCDEF0123456789ABCDEF0123456789';
 
 beforeEach(async () => {
   store = new Store();
   worker = new EnrichmentWorker(store, null);
+  credentials = new CredentialStore(null, { twitchClientSecret: 'fromenv0123456789abcdef' });
+  steamKeysUsed.length = 0;
   const api = createApi({
     store,
     worker,
+    credentials,
+    makeSteam: fakeSteam,
+    makeIgdb: () => ({ name: 'igdb', batchSize: 10, lookup: async (ids) => new Map(ids.map((i) => [i, null])) }),
     demoLibrary: new FixtureLibraryProvider(join(fixtures, 'demo-owned-games.json')),
     demoMetadata: new FixtureMetadataProvider(join(fixtures, 'demo-igdb.json'), 4, 0),
-    steamLibrary: null, // no credentials
-    igdb: null,
   });
   server = createServer((req, res) => void api.handle(req, res));
   await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
@@ -133,9 +148,80 @@ describe('demo flow without any credentials', () => {
     expect(store.feedbackCount()).toBe(1);
   });
 
+  it('retries unmatched lookups on request', async () => {
+    await post('/api/setup', { mode: 'demo' });
+    await worker.idle();
+    const r = await post<{ queued: number; status: AppStatus }>('/api/enrichment/retry');
+    expect(r.status).toBe(200);
+    expect(r.data.queued).toBe(2);
+    await worker.idle();
+    expect(store.coverage()).toMatchObject({ enriched: 20, unmatched: 2, pending: 0 });
+  });
+
   it('refuses Steam import without a key, and validates input', async () => {
     expect((await post('/api/setup', { mode: 'steam', steamId: '123' })).status).toBe(400);
     expect((await post('/api/setup', { mode: 'steam', steamId: '76561197960287930' })).status).toBe(409);
     expect((await post('/api/recommend', { answers: { time: '5', effort: 'none', mood: 'unwind' } })).status).toBe(400);
+  });
+});
+
+function raw(method: string, path: string, headers: Record<string, string>, body = ''): Promise<number> {
+  const url = new URL(base);
+  return new Promise((resolve, reject) => {
+    const req = request({ host: url.hostname, port: url.port, method, path, headers }, (res) => {
+      res.resume();
+      resolve(res.statusCode ?? 0);
+    });
+    req.on('error', reject);
+    req.end(body);
+  });
+}
+
+describe('API keys entered in the app', () => {
+  it('are write-only: stored server-side, never returned', async () => {
+    const r = await post<AppStatus>('/api/credentials', { steamApiKey: ` ${STEAM_KEY} ` });
+    expect(r.status).toBe(200);
+    expect(r.data.steamKeyConfigured).toBe(true);
+    expect(r.data.credentials.steamApiKey).toBe('app');
+    expect(JSON.stringify(r.data)).not.toContain(STEAM_KEY);
+    const st = await (await fetch(base + '/api/status')).text();
+    expect(st).not.toContain(STEAM_KEY);
+
+    // and are used for the real import
+    const setup = await post<{ status: AppStatus }>('/api/setup', { mode: 'steam', steamId: '76561197960287930' });
+    expect(setup.status).toBe(200);
+    expect(setup.data.status.gameCount).toBe(1);
+    expect(steamKeysUsed).toEqual([STEAM_KEY]);
+  });
+
+  it('can be removed', async () => {
+    await post('/api/credentials', { steamApiKey: STEAM_KEY });
+    const r = await post<AppStatus>('/api/credentials', { steamApiKey: null });
+    expect(r.data.credentials.steamApiKey).toBe('none');
+    expect(r.data.steamKeyConfigured).toBe(false);
+  });
+
+  it('rejects malformed keys and keys managed by .env', async () => {
+    expect((await post('/api/credentials', { steamApiKey: 'not-a-key' })).status).toBe(400);
+    expect((await post('/api/credentials', { steamApiKey: 42 })).status).toBe(400);
+    const env = await post<{ error: string }>('/api/credentials', { twitchClientSecret: 'abcdefabcdefabcdefabcdef' });
+    expect(env.status).toBe(400);
+    expect(env.data.error).toMatch(/\.env/);
+    expect(credentials.source('twitchClientSecret')).toBe('env');
+  });
+
+  it('blocks requests other websites could make to the local API', async () => {
+    const json = { 'Content-Type': 'application/json' };
+    const body = JSON.stringify({ steamApiKey: STEAM_KEY });
+    // cross-site "simple" request (no preflight)
+    expect(await raw('POST', '/api/credentials', { 'Content-Type': 'text/plain' }, body)).toBe(415);
+    // cross-site origin
+    expect(await raw('POST', '/api/credentials', { ...json, Origin: 'https://evil.example' }, body)).toBe(403);
+    // DNS rebinding: foreign Host header
+    expect(await raw('GET', '/api/status', { Host: 'evil.example:8787' })).toBe(403);
+    expect(credentials.source('steamApiKey')).toBe('none');
+    // same-origin browser request is fine
+    const u = new URL(base);
+    expect(await raw('POST', '/api/credentials', { ...json, Origin: `http://${u.host}` }, body)).toBe(200);
   });
 });

@@ -2,6 +2,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { recommend } from '../core/recommend';
 import type { Answers, AppStatus, FeedbackKind, PlayMode } from '../core/types';
+import { CredentialError, type CredentialKey, type CredentialStore } from './credentials';
 import type { EnrichmentWorker } from './enrichment';
 import type { MetadataProvider } from './igdb';
 import { STEAM_ID64, syncLibrary, type LibraryProvider } from './steam';
@@ -13,10 +14,10 @@ export interface AppDeps {
   /** Library source for demo mode. */
   demoLibrary: LibraryProvider;
   demoMetadata: MetadataProvider;
-  /** Real Steam provider, or null when STEAM_API_KEY is missing. */
-  steamLibrary: LibraryProvider | null;
-  /** Real IGDB provider, or null when Twitch credentials are missing. */
-  igdb: MetadataProvider | null;
+  /** Keys from .env or saved in-app. Read only on the server. */
+  credentials: CredentialStore;
+  makeSteam: (apiKey: string) => LibraryProvider;
+  makeIgdb: (clientId: string, clientSecret: string) => MetadataProvider;
   now?: () => Date;
 }
 
@@ -67,6 +68,32 @@ async function readJson(req: IncomingMessage): Promise<Record<string, unknown>> 
   }
 }
 
+const LOCAL_HOST = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/;
+
+/**
+ * The API is for this machine's browser only. Reject:
+ * - foreign Host headers (DNS-rebinding),
+ * - cross-site Origins,
+ * - POSTs without a JSON content type (cross-site forms/simple requests can't send one
+ *   without a CORS preflight, which this server never approves).
+ */
+function guardLocalRequest(req: IncomingMessage): void {
+  if (!LOCAL_HOST.test(req.headers.host ?? '')) throw new HttpError(403, 'forbidden host');
+  const origin = req.headers.origin;
+  if (origin) {
+    let host = '';
+    try {
+      host = new URL(origin).host;
+    } catch {
+      /* invalid origin → rejected below */
+    }
+    if (host !== req.headers.host) throw new HttpError(403, 'forbidden origin');
+  }
+  if (req.method === 'POST' && !(req.headers['content-type'] ?? '').startsWith('application/json')) {
+    throw new HttpError(415, 'expected application/json');
+  }
+}
+
 function send(res: ServerResponse, status: number, body: unknown): void {
   res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
   res.end(JSON.stringify(body));
@@ -77,10 +104,29 @@ export function createApi(deps: AppDeps) {
   const now = deps.now ?? (() => new Date());
 
   const mode = () => (store.getSetting('mode') as AppStatus['mode'] | null) ?? 'none';
+  const creds = deps.credentials;
+
+  // Providers are rebuilt only when their credentials change (keeps the IGDB token cache).
+  let steamCache: { key: string; provider: LibraryProvider } | null = null;
+  let igdbCache: { key: string; provider: MetadataProvider } | null = null;
+  function steamLibrary(): LibraryProvider | null {
+    const key = creds.get('steamApiKey');
+    if (!key) return null;
+    if (steamCache?.key !== key) steamCache = { key, provider: deps.makeSteam(key) };
+    return steamCache.provider;
+  }
+  function igdb(): MetadataProvider | null {
+    const id = creds.get('twitchClientId');
+    const secret = creds.get('twitchClientSecret');
+    if (!id || !secret) return null;
+    const key = `${id}:${secret}`;
+    if (igdbCache?.key !== key) igdbCache = { key, provider: deps.makeIgdb(id, secret) };
+    return igdbCache.provider;
+  }
 
   function activateProvider(): void {
     if (mode() === 'demo') worker.setProvider(deps.demoMetadata, null);
-    else if (deps.igdb) worker.setProvider(deps.igdb, null);
+    else if (igdb()) worker.setProvider(igdb(), null);
     else
       worker.setProvider(
         null,
@@ -96,16 +142,17 @@ export function createApi(deps: AppDeps) {
       gameCount: store.countGames(),
       lastSync: store.lastSync(),
       coverage: worker.coverage(),
-      steamKeyConfigured: deps.steamLibrary !== null,
-      igdbConfigured: deps.igdb !== null,
+      steamKeyConfigured: steamLibrary() !== null,
+      igdbConfigured: igdb() !== null,
+      credentials: creds.sources(),
     };
   }
 
   async function sync() {
     const m = mode();
     if (m === 'none') throw new HttpError(409, 'choose demo or Steam first');
-    const provider = m === 'demo' ? deps.demoLibrary : deps.steamLibrary;
-    if (!provider) throw new HttpError(409, 'STEAM_API_KEY is not configured on the server');
+    const provider = m === 'demo' ? deps.demoLibrary : steamLibrary();
+    if (!provider) throw new HttpError(409, 'No Steam API key configured. Add one under Library → API keys.');
     const report = await syncLibrary(store, provider, store.getSetting('steamId') ?? 'demo', now);
     worker.start();
     return report;
@@ -124,7 +171,7 @@ export function createApi(deps: AppDeps) {
       } else if (body.mode === 'steam') {
         const steamId = String(body.steamId ?? '').trim();
         if (!STEAM_ID64.test(steamId)) throw new HttpError(400, 'That does not look like a SteamID64 (17 digits starting with 7656119).');
-        if (!deps.steamLibrary) throw new HttpError(409, 'STEAM_API_KEY is not configured on the server. See README.');
+        if (!steamLibrary()) throw new HttpError(409, 'No Steam API key configured yet.');
         // Leaving the demo clears demo data; a real library is never wiped here.
         if (mode() === 'demo') store.resetAll();
         store.setSetting('mode', 'steam');
@@ -152,6 +199,7 @@ export function createApi(deps: AppDeps) {
         shown,
         allowTentative: body.allowTentative === true,
         seed: typeof body.seed === 'string' ? body.seed.slice(0, 64) : undefined,
+        now: now().getTime(),
       });
     },
 
@@ -183,6 +231,31 @@ export function createApi(deps: AppDeps) {
       return { ok: true };
     },
 
+    'POST /api/enrichment/retry': () => {
+      if (!worker.coverage().providerAvailable) throw new HttpError(409, 'No metadata provider configured.');
+      return { queued: worker.retryLookups(), status: status() };
+    },
+
+    // Write-only: keys can be set or removed, never read back.
+    'POST /api/credentials': (body) => {
+      const patch: Partial<Record<CredentialKey, string | null>> = {};
+      for (const k of ['steamApiKey', 'twitchClientId', 'twitchClientSecret'] as const) {
+        if (!(k in body)) continue;
+        const v = body[k];
+        if (v !== null && typeof v !== 'string') throw new HttpError(400, `invalid ${k}`);
+        patch[k] = v;
+      }
+      try {
+        creds.update(patch);
+      } catch (e) {
+        if (e instanceof CredentialError) throw new HttpError(400, e.message);
+        throw e;
+      }
+      const twitchChanged = 'twitchClientId' in patch || 'twitchClientSecret' in patch;
+      if (twitchChanged && mode() === 'steam') activateProvider();
+      return status();
+    },
+
     'GET /api/hidden': () => store.hiddenGames(),
 
     'POST /api/unhide': (body) => {
@@ -202,6 +275,7 @@ export function createApi(deps: AppDeps) {
     const route = routes[`${req.method} ${path}`];
     try {
       if (!route) throw new HttpError(404, 'not found');
+      guardLocalRequest(req);
       const body = req.method === 'POST' ? await readJson(req) : {};
       send(res, 200, await route(body));
     } catch (e) {

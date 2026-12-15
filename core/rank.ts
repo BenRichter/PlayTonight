@@ -1,5 +1,6 @@
 // Deterministic ranking. Pure: same input → same output.
 import {
+  FEEDBACK_DECAY,
   MOOD_GENRES,
   MOOD_THEMES,
   REQUIRES_VERIFIED_FIT,
@@ -33,6 +34,8 @@ export interface RankInput {
   shown: number[];
   /** Tie-break seed, e.g. a round id. Ties are broken by a hash of seed + App ID. */
   seed?: string;
+  /** Current time (ms) for feedback decay. Omitted → feedback does not decay. */
+  now?: number;
 }
 
 export interface RankOutput {
@@ -60,6 +63,23 @@ export function feedbackModeCompatible(ev: FeedbackEvent, mode: PlayMode | null)
   return ev.mode === null || mode === null || ev.mode === mode;
 }
 
+const DAY_MS = 86_400_000;
+
+/** 1 for fresh feedback, halving every FEEDBACK_DECAY.halfLifeDays; 0 once below minWeight. */
+export function feedbackWeight(ev: FeedbackEvent, now: number | undefined): number {
+  if (now === undefined) return 1;
+  const created = Date.parse(ev.createdAt);
+  if (Number.isNaN(created)) return 1;
+  const ageDays = Math.max(0, (now - created) / DAY_MS);
+  const w = 0.5 ** (ageDays / FEEDBACK_DECAY.halfLifeDays);
+  return w < FEEDBACK_DECAY.minWeight ? 0 : w;
+}
+
+/** Strongest (freshest) matching event's weight. */
+function strongest(events: FeedbackEvent[], match: (f: FeedbackEvent) => boolean, now: number | undefined): number {
+  return events.filter(match).reduce((m, f) => Math.max(m, feedbackWeight(f, now)), 0);
+}
+
 function hash(str: string): number {
   // FNV-1a, 32-bit.
   let h = 0x811c9dc5;
@@ -75,7 +95,7 @@ interface Evaluated {
   verified: boolean;
 }
 
-function evaluate(rec: GameRecord, answers: Answers): Evaluated | ExclusionCode {
+function evaluate(rec: GameRecord, answers: Answers, now: number | undefined): Evaluated | ExclusionCode {
   const s = deriveSignals(rec);
   const { facts } = s;
   const { time, effort, mood } = answers;
@@ -143,24 +163,25 @@ function evaluate(rec: GameRecord, answers: Answers): Evaluated | ExclusionCode 
     }
   }
 
-  // Feedback from similar sessions.
-  const goodFits = feedback.filter((f) => f.kind === 'good_fit');
-  if (goodFits.some((f) => f.answers.mood === mood)) {
-    score += WEIGHTS.goodFitSameMood;
+  // Feedback from similar sessions, weighted by age (old opinions fade).
+  const goodSame = strongest(feedback, (f) => f.kind === 'good_fit' && f.answers.mood === mood, now);
+  const goodAny = strongest(feedback, (f) => f.kind === 'good_fit', now);
+  if (goodSame > 0 && WEIGHTS.goodFitSameMood * goodSame >= WEIGHTS.goodFitOther * goodAny) {
+    score += WEIGHTS.goodFitSameMood * goodSame;
     reasons.push({ code: 'good_fit_similar' });
-  } else if (goodFits.length > 0) {
-    score += WEIGHTS.goodFitOther;
+  } else if (goodAny > 0) {
+    score += WEIGHTS.goodFitOther * goodAny;
     reasons.push({ code: 'good_fit_before' });
   }
   // "Too much effort" only counts when tonight I want the same or less effort than then.
-  if (
-    feedback.some((f) => f.kind === 'too_much_effort' && EFFORT_RANK[effort] <= EFFORT_RANK[f.answers.effort])
-  ) {
-    score += WEIGHTS.tooMuchEffort;
-  }
-  if (feedback.some((f) => f.kind === 'wrong_mood' && f.answers.mood === mood)) {
-    score += WEIGHTS.wrongMood;
-  }
+  score +=
+    WEIGHTS.tooMuchEffort *
+    strongest(
+      feedback,
+      (f) => f.kind === 'too_much_effort' && EFFORT_RANK[effort] <= EFFORT_RANK[f.answers.effort],
+      now,
+    );
+  score += WEIGHTS.wrongMood * strongest(feedback, (f) => f.kind === 'wrong_mood' && f.answers.mood === mood, now);
 
   if (time !== '60') {
     if (userSaysEasyToStop) {
@@ -217,7 +238,7 @@ export function rank(input: RankInput): RankOutput {
       excluded.set(rec.game.appId, 'already_shown');
       continue;
     }
-    const r = evaluate(rec, input.answers);
+    const r = evaluate(rec, input.answers, input.now);
     if (typeof r === 'string') excluded.set(rec.game.appId, r);
     else (r.verified ? confirmed : tentative).push(r.pick);
   }

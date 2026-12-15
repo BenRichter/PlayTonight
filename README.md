@@ -40,19 +40,39 @@ npm run check
 
 ### Real Steam library + IGDB metadata
 
+1. **Steam Web API key:** https://steamcommunity.com/dev/apikey (needs Steam Guard and a
+   non-limited account; enter `localhost` as domain).
+2. **SteamID64:** shown on https://store.steampowered.com/account/ (“Steam-ID: 7656119…”).
+3. **Privacy:** Steam profile → Privacy settings → *Game details: Public*.
+4. *Optional, for genres/modes:* a Twitch application at https://dev.twitch.tv/console/apps
+   (redirect URL `http://localhost`) → Client ID + Client Secret.
+
+Enter the keys **in the app** (setup screen, or *Library → API keys*), or put them in `.env`:
+
 ```bash
 cp .env.example .env
 ```
 
 | Variable | Needed for |
 | --- | --- |
-| `STEAM_API_KEY` | Importing your library (`IPlayerService/GetOwnedGames`). Get one at steamcommunity.com/dev/apikey. |
-| `TWITCH_CLIENT_ID`, `TWITCH_CLIENT_SECRET` | IGDB lookups (Twitch app, client-credentials flow). |
-| `PORT`, `DB_PATH` | Optional. Defaults: `8787`, `data/playtonight.db`. |
+| `STEAM_API_KEY` | Importing your library (`IPlayerService/GetOwnedGames`). |
+| `TWITCH_CLIENT_ID`, `TWITCH_CLIENT_SECRET` | IGDB lookups (client-credentials flow). |
+| `PORT`, `DB_PATH`, `SECRETS_PATH` | Optional. Defaults: `8787`, `data/playtonight.db`, `data/secrets.json`. |
 
-Secrets are read only by the server (`.env` is git-ignored); the browser never sees them.
-Your Steam profile's **Game details** must be public. Without Twitch credentials the app
-still works from Steam data and your feedback; it just knows less about each game.
+**How keys are handled**
+
+- Keys live only in the local Node server: `.env` (takes precedence, read-only in the UI) or
+  `data/secrets.json`, written with permissions `0600`. Both are git-ignored.
+- The API is write-only for keys: the browser can set or remove them, never read them back.
+  Nothing is kept in LocalStorage.
+- The server listens on `127.0.0.1` only and rejects foreign `Host` headers (DNS rebinding),
+  cross-site `Origin`s and non-JSON POSTs, so other websites open in your browser can't
+  change keys or data.
+- The Steam key travels only in the request to Steam and never appears in error messages.
+- Leaked? Revoke it on the same Steam page and save a new one.
+
+Without Twitch credentials the app still works from Steam data and your feedback; it just
+knows less about each game.
 
 ## How it works
 
@@ -85,7 +105,8 @@ Import status, sync and hidden games live under **Library & settings**, not on t
   No title matching.
 - Runs in the background; previously played games first. Status per game:
   `pending` / `enriched` / `unmatched` / `error` (temporary). Unmatched IDs are cached
-  and not re-queried. Bounded concurrency (2 batches), ~4 req/s throttle, exponential
+  for 30 days, then looked up again (IGDB adds Steam mappings over time); *Library → Retry lookups*
+  requeues unmatched and failed games immediately. Bounded concurrency (2 batches), ~4 req/s throttle, exponential
   backoff on temporary errors, one token refresh on 401. Pending work resumes on restart.
 
 ## Known vs. inferred vs. unknown
@@ -110,6 +131,9 @@ Hard rules:
   15/30 min) but not elsewhere. “Hide this game” removes it everywhere (undo in settings).
 - “Too much effort” only applies when you want the same or less effort than when you said it.
   Feedback given on a known mode (e.g. multiplayer) doesn't apply to a different known mode.
+- Feedback fades: Good fit / Too much effort / Wrong mood lose half their weight every 90 days
+  and are ignored once below 15 % (`FEEDBACK_DECAY` in `core/config.ts`). Explicit facts — hidden,
+  easy to stop, session length, and a time slot you confirmed as a good fit — don't decay.
 
 ## Code map
 
@@ -126,7 +150,8 @@ server/
   steam.ts     GetOwnedGames adapter + safe sync
   igdb.ts      IGDB adapter (+ fixture provider for the demo)
   enrichment.ts background worker
-  app.ts       JSON API
+  credentials.ts API keys (.env or 0600 secrets file), write-only
+  app.ts       JSON API (+ local-only request guard)
   index.ts     HTTP server (Vite middleware in dev, static dist in prod)
 web/src/       React UI (Setup, Picker, Settings)
 fixtures/      demo library + IGDB-shaped demo metadata

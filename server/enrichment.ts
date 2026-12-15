@@ -8,6 +8,8 @@ export interface WorkerOptions {
   concurrency?: number;
   baseBackoffMs?: number;
   maxBackoffMs?: number;
+  /** How long an "unmatched" result is cached before IGDB is asked again. */
+  unmatchedRecheckMs?: number;
   now?: () => number;
   log?: (msg: string) => void;
 }
@@ -19,6 +21,7 @@ export class EnrichmentWorker {
   private readonly concurrency: number;
   private readonly baseBackoffMs: number;
   private readonly maxBackoffMs: number;
+  private readonly unmatchedRecheckMs: number;
   private readonly now: () => number;
   private readonly log: (msg: string) => void;
   private generation = 0;
@@ -32,6 +35,7 @@ export class EnrichmentWorker {
     this.concurrency = opts.concurrency ?? 2;
     this.baseBackoffMs = opts.baseBackoffMs ?? 30_000;
     this.maxBackoffMs = opts.maxBackoffMs ?? 60 * 60_000;
+    this.unmatchedRecheckMs = opts.unmatchedRecheckMs ?? 30 * 24 * 60 * 60_000;
     this.now = opts.now ?? Date.now;
     this.log = opts.log ?? (() => {});
   }
@@ -74,6 +78,13 @@ export class EnrichmentWorker {
     while (this.running) await this.running;
   }
 
+  /** Manual retry of unmatched and failed lookups. Returns how many were queued. */
+  retryLookups(): number {
+    const n = this.store.requeueLookups();
+    this.start();
+    return n;
+  }
+
   stop(): void {
     this.provider = null;
     this.generation++;
@@ -114,7 +125,7 @@ export class EnrichmentWorker {
       for (const id of ids) {
         const r = results.get(id);
         if (r) this.store.saveMetadata(id, provider.name, r, at);
-        else this.store.markUnmatched(id, provider.name, at);
+        else this.store.markUnmatched(id, provider.name, this.now() + this.unmatchedRecheckMs, at);
       }
     } catch (e) {
       if (gen !== this.generation) return;

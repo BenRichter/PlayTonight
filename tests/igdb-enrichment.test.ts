@@ -154,6 +154,55 @@ describe('enrichment worker', () => {
     expect(store.coverage().unmatched).toBe(3);
   });
 
+  it('re-checks unmatched games after the recheck period', async () => {
+    const store = new Store();
+    seed(store, 2);
+    let t = 1_000_000;
+    let found = false;
+    const lookup = vi.fn(async (ids: number[]) => new Map(ids.map((id) => [id, found ? meta(['Puzzle']) : null])));
+    const w = new EnrichmentWorker(store, { name: 'igdb', batchSize: 10, lookup }, null, { now: () => t, unmatchedRecheckMs: 5000 });
+    w.start();
+    await w.idle();
+    expect(store.coverage().unmatched).toBe(2);
+    t += 4999;
+    w.start();
+    await w.idle();
+    expect(lookup).toHaveBeenCalledOnce();
+    t += 1;
+    found = true;
+    w.start();
+    await w.idle();
+    w.stop();
+    expect(lookup).toHaveBeenCalledTimes(2);
+    expect(store.coverage()).toMatchObject({ enriched: 2, unmatched: 0 });
+  });
+
+  it('"Retry lookups" requeues unmatched and failed games immediately', async () => {
+    const store = new Store();
+    seed(store, 4);
+    let call = 0;
+    const provider: MetadataProvider = {
+      name: 'igdb',
+      batchSize: 2,
+      lookup: async (ids) => {
+        call++;
+        if (call === 1) return new Map(ids.map((id) => [id, null]));
+        if (call === 2) throw new ProviderError('IGDB games HTTP 503', true);
+        return new Map(ids.map((id) => [id, meta(['Puzzle'])]));
+      },
+    };
+    const w = new EnrichmentWorker(store, provider, null, { concurrency: 1 });
+    w.start();
+    await w.idle();
+    w.stop();
+    expect(store.coverage()).toMatchObject({ unmatched: 2, error: 2 });
+    w.setProvider(provider, null);
+    expect(w.retryLookups()).toBe(4);
+    await w.idle();
+    w.stop();
+    expect(store.coverage()).toMatchObject({ enriched: 4, unmatched: 0, error: 0 });
+  });
+
   it('marks temporary errors, backs off, then retries successfully', async () => {
     const store = new Store();
     seed(store, 2);

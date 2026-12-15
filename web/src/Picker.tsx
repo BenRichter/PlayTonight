@@ -10,6 +10,7 @@ import type {
   TimeAnswer,
 } from '../../core/types';
 import { api } from './api';
+import { steamClientLink, steamStoreLink } from './links';
 
 const TIME: Array<[TimeAnswer, string]> = [
   ['15', '15 min'],
@@ -189,6 +190,7 @@ export function Picker({ installAvailable }: { installAvailable: boolean }) {
           explanation={result.explanation}
           caveats={result.caveatText}
           answers={complete}
+          clientAvailable={installAvailable}
         />
       )}
 
@@ -279,8 +281,10 @@ function PickCard(props: {
   caveats: string[];
   answers: Answers;
   headingRef: React.RefObject<HTMLHeadingElement | null>;
+  /** A local Steam client was found, so steam:// links can open it. */
+  clientAvailable: boolean;
 }) {
-  const { pick, answers, explanation, caveats, headingRef, images } = props;
+  const { pick, answers, explanation, caveats, headingRef, images, clientAvailable } = props;
   const [given, setGiven] = useState<FeedbackKind | null>(null);
   const [easyAnswered, setEasyAnswered] = useState<boolean | null>(null);
   const [sessionAnswered, setSessionAnswered] = useState<number | null>(null);
@@ -322,6 +326,17 @@ function PickCard(props: {
           ))}
         </ul>
       )}
+
+      <p className="steam-links">
+        {clientAvailable && (
+          <a className="button-link primary-link" href={steamClientLink(pick.appId)}>
+            {pick.installed === true ? 'Play in Steam' : pick.installed === false ? 'Install in Steam' : 'Open in Steam'}
+          </a>
+        )}
+        <a className="button-link" href={steamStoreLink(pick.appId)} target="_blank" rel="noreferrer">
+          Steam Store page ↗
+        </a>
+      </p>
 
       {(pick.askEasyToStop || pick.askSessionLength) && given !== 'too_hard_to_stop' && (
         <div className="facts">

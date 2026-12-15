@@ -3,6 +3,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { dirname, extname, join, resolve } from 'node:path';
 import type { Connect } from 'vite';
+import { AchievementWorker, FixtureAchievementProvider, SteamAchievementsClient } from './achievements';
 import { createApi } from './app';
 import { CredentialStore } from './credentials';
 import { EnrichmentWorker } from './enrichment';
@@ -27,7 +28,11 @@ const credentials = new CredentialStore(env.SECRETS_PATH || join(dirname(dbPath)
   twitchClientSecret: env.TWITCH_CLIENT_SECRET,
 });
 const worker = new EnrichmentWorker(store, null, null, { log: (m) => console.warn(`[enrichment] ${m}`) });
+const achievements = new AchievementWorker(store, null, { log: (m) => console.warn(`[achievements] ${m}`) });
 const api = createApi({
+  achievements,
+  demoAchievements: new FixtureAchievementProvider(join(root, 'fixtures', 'demo-achievements.json')),
+  makeAchievements: (key, steamId) => new SteamAchievementsClient(key, steamId),
   store,
   worker,
   credentials,
@@ -89,6 +94,7 @@ server.listen(port, host, () => {
 for (const sig of ['SIGINT', 'SIGTERM'] as const) {
   process.on(sig, () => {
     worker.stop();
+    achievements.stop();
     server.close();
     store.close();
     process.exit(0);

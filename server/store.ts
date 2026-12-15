@@ -7,6 +7,8 @@ import { dirname } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import type {
   Answers,
+  AchievementReport,
+  AchievementStats,
   CoverageReport,
   EnrichmentStatus,
   FeedbackEvent,
@@ -68,6 +70,18 @@ CREATE TABLE IF NOT EXISTS feedback_events (
   created_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS feedback_app ON feedback_events(app_id);
+CREATE TABLE IF NOT EXISTS achievements (
+  app_id INTEGER PRIMARY KEY,
+  status TEXT NOT NULL CHECK (status IN ('done','none','private','error')),
+  total INTEGER,
+  unlocked INTEGER,
+  rarest_percent REAL,
+  playtime_at_check INTEGER,
+  attempts INTEGER NOT NULL DEFAULT 0,
+  last_error TEXT,
+  next_attempt_at INTEGER NOT NULL DEFAULT 0,
+  checked_at TEXT
+);
 CREATE TABLE IF NOT EXISTS sync_log (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   at TEXT NOT NULL,
@@ -151,7 +165,7 @@ export class Store {
   /** Wipes everything. Only used for an explicit "start over" / leaving the demo. */
   resetAll(): void {
     this.db.exec(
-      'DELETE FROM owned_games; DELETE FROM game_metadata; DELETE FROM user_game_state; DELETE FROM feedback_events; DELETE FROM sync_log; DELETE FROM settings;',
+      'DELETE FROM owned_games; DELETE FROM game_metadata; DELETE FROM user_game_state; DELETE FROM feedback_events; DELETE FROM achievements; DELETE FROM sync_log; DELETE FROM settings;',
     );
   }
 
@@ -315,6 +329,82 @@ export class Store {
     return c;
   }
 
+  // ---------- achievements ----------
+  /**
+   * Played games whose achievements are due: never checked, played since the last check,
+   * or a failed / private check whose retry time has come. Most recently played first.
+   */
+  dueForAchievements(limit: number, nowMs: number): number[] {
+    return this.db
+      .prepare(
+        `SELECT g.app_id FROM owned_games g LEFT JOIN achievements a ON a.app_id = g.app_id
+         WHERE COALESCE(g.playtime_forever, 0) > 0 AND (
+           a.app_id IS NULL
+           OR (a.status IN ('done', 'none') AND COALESCE(a.playtime_at_check, -1) <> g.playtime_forever)
+           OR (a.status IN ('error', 'private') AND a.next_attempt_at <= ?))
+         ORDER BY (a.app_id IS NULL) DESC, COALESCE(g.last_played_at, 0) DESC, g.playtime_forever DESC, g.app_id
+         LIMIT ?`,
+      )
+      .all(nowMs, limit)
+      .map((r) => Number(r.app_id));
+  }
+
+  /** `stats` null = the game has no achievements. */
+  saveAchievements(appId: number, stats: AchievementStats | null, at: string): void {
+    this.db
+      .prepare(
+        `INSERT INTO achievements(app_id, status, total, unlocked, rarest_percent, playtime_at_check, attempts, last_error, next_attempt_at, checked_at)
+         VALUES(:id, :status, :total, :unlocked, :rarest, (SELECT playtime_forever FROM owned_games WHERE app_id = :id), 0, NULL, 0, :at)
+         ON CONFLICT(app_id) DO UPDATE SET status = excluded.status, total = excluded.total, unlocked = excluded.unlocked,
+           rarest_percent = excluded.rarest_percent, playtime_at_check = excluded.playtime_at_check, attempts = 0,
+           last_error = NULL, next_attempt_at = 0, checked_at = excluded.checked_at`,
+      )
+      .run({
+        id: appId,
+        status: stats ? 'done' : 'none',
+        total: stats?.total ?? null,
+        unlocked: stats?.unlocked ?? null,
+        rarest: stats?.rarestPercent ?? null,
+        at,
+      });
+  }
+
+  /** Keeps previously loaded numbers; only the status and retry time change. */
+  markAchievementsRetry(appId: number, status: 'error' | 'private', error: string | null, nextAttemptAt: number, at: string): void {
+    this.db
+      .prepare(
+        `INSERT INTO achievements(app_id, status, attempts, last_error, next_attempt_at, checked_at) VALUES(?, ?, 1, ?, ?, ?)
+         ON CONFLICT(app_id) DO UPDATE SET status = excluded.status, attempts = achievements.attempts + 1,
+           last_error = excluded.last_error, next_attempt_at = excluded.next_attempt_at, checked_at = excluded.checked_at`,
+      )
+      .run(appId, status, error?.slice(0, 500) ?? null, nextAttemptAt, at);
+  }
+
+  achievementAttempts(appId: number): number {
+    return Number(this.db.prepare('SELECT attempts FROM achievements WHERE app_id = ?').get(appId)?.attempts ?? 0);
+  }
+
+  achievementCoverage(): Omit<AchievementReport, 'running' | 'available' | 'note'> {
+    const r = this.db
+      .prepare(
+        `SELECT COUNT(*) AS played,
+           SUM(a.status IN ('done', 'none')) AS checked,
+           SUM(a.status = 'done' AND a.total > 0) AS with_ach,
+           SUM(a.app_id IS NULL) AS pending,
+           SUM(a.status IN ('error', 'private')) AS errors
+         FROM owned_games g LEFT JOIN achievements a ON a.app_id = g.app_id
+         WHERE COALESCE(g.playtime_forever, 0) > 0`,
+      )
+      .get()!;
+    return {
+      played: Number(r.played),
+      checked: Number(r.checked ?? 0),
+      withAchievements: Number(r.with_ach ?? 0),
+      pending: Number(r.pending ?? 0),
+      errors: Number(r.errors ?? 0),
+    };
+  }
+
   // ---------- user state ----------
   private ensureUserState(appId: number, at: string): void {
     this.db.prepare('INSERT OR IGNORE INTO user_game_state(app_id, updated_at) VALUES(?, ?)').run(appId, at);
@@ -366,6 +456,16 @@ export class Store {
     const games = this.db.prepare('SELECT * FROM owned_games').all();
     const meta = new Map(this.db.prepare('SELECT * FROM game_metadata').all().map((r) => [Number(r.app_id), r]));
     const users = new Map(this.db.prepare('SELECT * FROM user_game_state').all().map((r) => [Number(r.app_id), r]));
+    // Numbers from the last successful check stay valid while a re-check is pending or failed.
+    const ach = new Map(
+      this.db
+        .prepare('SELECT * FROM achievements WHERE total IS NOT NULL AND total > 0')
+        .all()
+        .map((r) => [
+          Number(r.app_id),
+          { total: Number(r.total), unlocked: Number(r.unlocked), rarestPercent: num(r.rarest_percent) } as AchievementStats,
+        ]),
+    );
     const feedback = new Map<number, FeedbackEvent[]>();
     for (const f of this.db.prepare('SELECT * FROM feedback_events ORDER BY id').all()) {
       const appId = Number(f.app_id);
@@ -392,6 +492,7 @@ export class Store {
           overrides: toOverrides(u),
           feedback: feedback.get(appId) ?? [],
         },
+        achievements: ach.get(appId) ?? null,
       };
     });
   }

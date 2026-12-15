@@ -139,6 +139,7 @@ Import status, sync and hidden games live under **Library & settings**, not on t
 | Kind | Examples | Source | How it's used |
 | --- | --- | --- | --- |
 | **Known fact** | Owned, total playtime, played in last 2 weeks, last played date | Steam | Familiarity by tier (tried < 2 h, familiar 2–20 h, veteran ≥ 20 h; a *weak* boost, only for low/some effort), a recency boost (≤ 14 days full, ≤ 90 days half) and a smaller familiarity boost after more than a year away. After such a break, getting back in costs extra on short evenings (15 min / might be interrupted full, 30 min half), more for veterans than familiar games; “tried” games carry no re-entry cost |
+| **Known fact** | Achievements unlocked, and how rare they are among all players | Steam | Mastery bonus (expert / experienced), only for low/some effort |
 | **Known fact** | Installed (fully installed per local manifest) | Steam client files | Card hint; optional “only installed” filter |
 | **Known fact** | Lists single-player / co-op / multiplayer | IGDB game modes | Hard requirement for “Play with someone” |
 | **Known fact** | Easy to stop, minimum session length, good fit for a time slot | **You** (one-tap facts, feedback) | Verifies short/interruptible fits; excludes too-long sessions |
@@ -163,6 +164,19 @@ Hard rules:
   and are ignored once below 15 % (`FEEDBACK_DECAY` in `core/config.ts`). Explicit facts — hidden,
   easy to stop, session length, and a time slot you confirmed as a good fit — don't decay.
 
+### Achievements (Steam)
+
+- For played games only: `ISteamUserStats/GetPlayerAchievements` (your unlocks, same Steam key)
+  and `GetGlobalAchievementPercentagesForApp` (how many players have each one; no key).
+- Stored per game as total, unlocked and the global rate of your **rarest** unlock. A game is
+  re-checked whenever its playtime changed since the last check.
+- Mastery, relative to everyone who plays that game: **expert** if you hold an achievement at most
+  10% of players have, **experienced** at ≤ 30% or with half of all achievements (`MASTERY` in `config.ts`).
+  On “no learning” / “some focus” evenings this adds a small bonus on top of familiarity; the card says
+  e.g. “Achievements: 30/40, incl. one only 4% of players have”.
+- One game at a time, ~3 per second. A private profile (“Game details” not public) stops the
+  checks with a note in *Library*; failed checks back off and keep earlier numbers.
+
 ## Code map
 
 ```
@@ -174,12 +188,13 @@ core/          pure, shared by server and client
   explain.ts   reason/caveat codes → text
   recommend.ts one card, confirmed vs. tentative
 server/
-  store.ts     SQLite schema + queries (owned_games, game_metadata, user_game_state, feedback_events, sync_log)
+  store.ts     SQLite schema + queries (owned_games, game_metadata, achievements, user_game_state, feedback_events, sync_log)
   steam.ts     GetOwnedGames adapter + safe sync
   igdb.ts      IGDB adapter (+ fixture provider for the demo)
   enrichment.ts background worker
   credentials.ts API keys (.env or 0600 secrets file), write-only
   installed.ts local Steam client scan (VDF/ACF), install state
+  achievements.ts Steam achievements adapter (+ demo fixture) and background worker
   images.ts    preview image URLs
   app.ts       JSON API (+ local-only request guard)
   index.ts     HTTP server (Vite middleware in dev, static dist in prod)

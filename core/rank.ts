@@ -10,7 +10,7 @@ import {
   TIME_BUDGET_MINUTES,
   WEIGHTS,
 } from './config';
-import { deriveSignals, familiarityTier, type Signals } from './signals';
+import { deriveSignals, familiarityTier, masteryTier, type Signals } from './signals';
 import type {
   Answers,
   CaveatCode,
@@ -152,17 +152,25 @@ function evaluate(
       ? Math.max(0, Math.floor((now / 1000 - facts.lastPlayedAt.value) / 86_400))
       : null;
   if (tier) {
-    let w: number = WEIGHTS.familiarity[tier][effort];
+    const w: number = WEIGHTS.familiarity[tier][effort];
     if (w > 0) {
       const stale = daysSince !== null && daysSince > RECENCY_DAYS.stale && !facts.playedRecently?.value;
+      const fade = stale ? WEIGHTS.staleFamiliarity : 1;
+      // Less familiar after a long break, and getting back in eats into a short session.
+      let familiarity = w * fade;
       if (stale) {
-        // Less familiar after a long break, and getting back in eats into a short session.
-        w = w * WEIGHTS.staleFamiliarity + WEIGHTS.staleReentry[tier] * REENTRY_TIME_SHARE[time];
+        familiarity += WEIGHTS.staleReentry[tier] * REENTRY_TIME_SHARE[time];
         caveats.push('long_break');
       }
-      score += w;
+      score += familiarity;
       // Only a reason when it still counts in favour; the long-break caveat stays either way.
-      if (w > 0) reasons.push({ code: 'played_before', detail: String(minutes) });
+      if (familiarity > 0) reasons.push({ code: 'played_before', detail: String(minutes) });
+      const ach = facts.achievements?.value;
+      const mastery = ach ? masteryTier(ach) : null;
+      if (ach && mastery) {
+        score += WEIGHTS.mastery[mastery][effort] * fade;
+        reasons.push({ code: 'achievements', detail: `${ach.unlocked}/${ach.total}/${ach.rarestPercent ?? ''}` });
+      }
       const dateIsRecent = daysSince !== null && daysSince <= RECENCY_DAYS.recent;
       if (dateIsRecent || facts.playedRecently?.value) {
         score += WEIGHTS.recentPlay[effort];

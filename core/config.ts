@@ -34,6 +34,14 @@ export const FAMILIARITY_HOURS = { familiar: 2, veteran: 20 } as const;
  */
 export const RECENCY_DAYS = { recent: 14, warm: 90, stale: 365 } as const;
 
+/**
+ * Mastery from Steam achievements, relative to all players of that game (so it accounts
+ * for how hard a game is, which hours can't). "Expert": you hold an achievement at most
+ * `expertRarestPercent`% of players have. "Experienced": `experiencedRarestPercent`%,
+ * or at least `experiencedCompletion` of all achievements.
+ */
+export const MASTERY = { expertRarestPercent: 10, experiencedRarestPercent: 30, experiencedCompletion: 0.5 } as const;
+
 export const WEIGHTS = {
   /**
    * Familiarity by tier and effort. Weak on purpose: having played doesn't prove a game
@@ -46,7 +54,12 @@ export const WEIGHTS = {
   },
   /** Extra when played lately (fresher in memory). Halved between `recent` and `warm`. */
   recentPlay: { none: 0.5, some: 0.2, learn: 0 },
-  /** Multiplier on the familiarity bonus when last played more than `stale` days ago. */
+  /** On top of familiarity. Zero when you're happy to learn. */
+  mastery: {
+    expert: { none: 0.6, some: 0.3, learn: 0 },
+    experienced: { none: 0.3, some: 0.1, learn: 0 },
+  },
+  /** Multiplier on familiarity and mastery bonuses when last played more than `stale` days ago. */
   staleFamiliarity: 0.5,
   /**
    * Re-entry cost after a stale break, by tier: the more progress, the more to recall

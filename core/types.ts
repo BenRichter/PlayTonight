@@ -72,6 +72,14 @@ export interface UserState {
   feedback: FeedbackEvent[];
 }
 
+/** My Steam achievements for one game. Facts from Steam. */
+export interface AchievementStats {
+  total: number;
+  unlocked: number;
+  /** Global unlock rate (%) of the rarest achievement I have; null when none unlocked or unknown. */
+  rarestPercent: number | null;
+}
+
 /** Everything the ranking function needs about one game. */
 export interface GameRecord {
   game: OwnedGame;
@@ -79,6 +87,8 @@ export interface GameRecord {
   user: UserState;
   /** From the local Steam client's manifests. `null`/absent = unknown (no client found). */
   installed?: boolean | null;
+  /** From Steam. `null`/absent = not checked, no achievements, or not visible. */
+  achievements?: AchievementStats | null;
 }
 
 export type ReasonCode =
@@ -91,7 +101,8 @@ export type ReasonCode =
   | 'you_said_easy_to_stop'
   | 'you_said_session_fits'
   | 'good_fit_before'
-  | 'good_fit_similar';
+  | 'good_fit_similar'
+  | 'achievements';
 
 export type CaveatCode =
   | 'unknown_stop_behavior'
@@ -158,6 +169,19 @@ export interface CoverageReport {
   providerNote: string | null;
 }
 
+export interface AchievementReport {
+  /** Played games (only those are checked). */
+  played: number;
+  /** Checked, with or without achievements. */
+  checked: number;
+  withAchievements: number;
+  pending: number;
+  errors: number;
+  running: boolean;
+  available: boolean;
+  note: string | null;
+}
+
 export interface SyncReport {
   ok: boolean;
   at: string;
@@ -173,6 +197,7 @@ export interface AppStatus {
   gameCount: number;
   lastSync: SyncReport | null;
   coverage: CoverageReport;
+  achievements: AchievementReport;
   install: { available: boolean; installedCount: number; libraries: number; note: string | null };
   steamKeyConfigured: boolean;
   igdbConfigured: boolean;

@@ -4,6 +4,7 @@ import { recommend } from '../core/recommend';
 import type { Answers, AppStatus, FeedbackKind, PlayMode } from '../core/types';
 import { CredentialError, type CredentialKey, type CredentialStore } from './credentials';
 import type { EnrichmentWorker } from './enrichment';
+import { previewImages } from './images';
 import type { MetadataProvider } from './igdb';
 import { STEAM_ID64, syncLibrary, type LibraryProvider } from './steam';
 import type { Store } from './store';
@@ -193,14 +194,18 @@ export function createApi(deps: AppDeps) {
     'POST /api/recommend': (body) => {
       const answers = parseAnswers(body.answers);
       const shown = Array.isArray(body.shown) ? body.shown.map(parseAppId) : [];
-      return recommend({
-        records: store.allRecords(),
+      const records = store.allRecords();
+      const result = recommend({
+        records,
         answers,
         shown,
         allowTentative: body.allowTentative === true,
         seed: typeof body.seed === 'string' ? body.seed.slice(0, 64) : undefined,
         now: now().getTime(),
       });
+      if (result.kind !== 'pick') return result;
+      const rec = records.find((r) => r.game.appId === result.pick.appId);
+      return { ...result, images: previewImages(result.pick.appId, rec?.metadata?.coverImageId ?? null) };
     },
 
     'POST /api/feedback': (body) => {

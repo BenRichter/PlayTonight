@@ -31,6 +31,7 @@ export interface IgdbGame {
   id: number;
   name?: string;
   summary?: string;
+  cover?: { image_id?: string };
   genres?: IgdbNamed[];
   themes?: IgdbNamed[];
   game_modes?: IgdbNamed[];
@@ -56,6 +57,7 @@ export function normalizeIgdbGame(g: IgdbGame): MetadataResult {
     modes: [...modes],
     rawModes,
     summary: g.summary?.trim() || null,
+    coverImageId: g.cover?.image_id && /^[a-z0-9]+$/i.test(g.cover.image_id) ? g.cover.image_id : null,
   };
 }
 
@@ -191,7 +193,7 @@ export class IgdbClient implements MetadataProvider {
     const games = gameIds.length
       ? await this.query<IgdbGame[]>(
           'games',
-          `fields name,summary,genres.name,themes.name,game_modes.name,game_modes.slug; where id = (${gameIds.join(',')}); limit 500;`,
+          `fields name,summary,cover.image_id,genres.name,themes.name,game_modes.name,game_modes.slug; where id = (${gameIds.join(',')}); limit 500;`,
         )
       : [];
     return joinResults(appIds, external, games);

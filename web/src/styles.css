@@ -146,6 +146,16 @@ label { color: var(--text); }
 }
 .notice.error { border-color: var(--error); background: rgba(229, 72, 77, 0.12); }
 
+/* ---- Preview image ---- */
+.pick-head { display: flex; gap: 1rem; align-items: flex-start; }
+.thumb { flex: none; border-radius: 3px; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5); background: #0e141b; object-fit: cover; }
+.thumb.capsule { width: 184px; aspect-ratio: 231 / 87; }
+.thumb.cover { width: 64px; aspect-ratio: 90 / 128; }
+@media (max-width: 520px) {
+  .pick-head { flex-direction: column; }
+  .thumb.capsule { width: 100%; max-width: 320px; }
+}
+
 /* ---- Keys ---- */
 label { display: block; margin-top: 0.5rem; }
 h4 { margin: 1.1rem 0 0.25rem; color: var(--heading); font-size: 0.95rem; }

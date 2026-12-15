@@ -78,7 +78,8 @@ knows less about each game.
 
 1. **Setup** – *Try demo* or enter a SteamID64. The whole library is imported; nothing to tag.
 2. **Three questions** – time (15 / 30 / 60+ / might be interrupted), effort, mood.
-3. **One card** – title, a reason built only from signals the ranking actually used,
+3. **One card** – a small preview image (Steam store capsule, falling back to the header or
+   the IGDB cover; loaded by the browser straight from the CDN, hidden when offline), title, a reason built only from signals the ranking actually used,
    and visible caveats for important unknowns.
 4. **Another pick** keeps the answers and never repeats a title in the round; when
    nothing suitable is left it says so instead of recycling. **Skip tonight** ends it.

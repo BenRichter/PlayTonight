@@ -42,6 +42,7 @@ CREATE TABLE IF NOT EXISTS game_metadata (
   modes TEXT NOT NULL DEFAULT '[]',
   raw_modes TEXT NOT NULL DEFAULT '[]',
   summary TEXT,
+  cover_image_id TEXT,
   status TEXT NOT NULL DEFAULT 'pending'
     CHECK (status IN ('pending','enriched','unmatched','error')),
   attempts INTEGER NOT NULL DEFAULT 0,
@@ -98,6 +99,7 @@ export interface MetadataResult {
   modes: PlayMode[];
   rawModes: string[];
   summary: string | null;
+  coverImageId?: string | null;
 }
 
 export class Store {
@@ -108,6 +110,13 @@ export class Store {
     this.db = new DatabaseSync(path);
     this.db.exec('PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 3000;');
     this.db.exec(SCHEMA);
+    this.migrate();
+  }
+
+  /** Additive migrations for databases created by older versions. */
+  private migrate(): void {
+    const cols = new Set(this.db.prepare('PRAGMA table_info(game_metadata)').all().map((c) => String(c.name)));
+    if (!cols.has('cover_image_id')) this.db.exec('ALTER TABLE game_metadata ADD COLUMN cover_image_id TEXT');
   }
 
   close(): void {
@@ -241,7 +250,7 @@ export class Store {
     this.db
       .prepare(
         `UPDATE game_metadata SET provider = ?, provider_id = ?, genres = ?, themes = ?, modes = ?, raw_modes = ?,
-           summary = ?, status = 'enriched', last_error = NULL, updated_at = ? WHERE app_id = ?`,
+           summary = ?, cover_image_id = ?, status = 'enriched', last_error = NULL, updated_at = ? WHERE app_id = ?`,
       )
       .run(
         provider,
@@ -251,6 +260,7 @@ export class Store {
         JSON.stringify(r.modes),
         JSON.stringify(r.rawModes),
         r.summary,
+        r.coverImageId ?? null,
         at,
         appId,
       );
@@ -408,6 +418,7 @@ function toMetadata(r: Row): GameMetadata {
     modes: json(r.modes),
     rawModes: json(r.raw_modes),
     summary: r.summary === null ? null : String(r.summary),
+    coverImageId: r.cover_image_id == null ? null : String(r.cover_image_id),
     status: String(r.status) as EnrichmentStatus,
     attempts: Number(r.attempts),
     lastError: r.last_error === null ? null : String(r.last_error),

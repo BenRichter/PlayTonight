@@ -54,6 +54,7 @@ describe('IGDB adapter (mocked HTTP)', () => {
             id: 501,
             name: 'Portal 2',
             summary: ' Portals. ',
+            cover: { image_id: 'co1rs4' },
             genres: [{ name: 'Puzzle' }],
             themes: [{ name: 'Science fiction' }],
             game_modes: [
@@ -79,8 +80,10 @@ describe('IGDB adapter (mocked HTTP)', () => {
     expect(ext.body).not.toContain('category');
     const games = m.calls.find((c) => c.url.endsWith('/games'))!;
     expect(games.body).toContain('where id = (501,502)');
+    expect(games.body).toContain('cover.image_id');
 
-    expect(out.get(620)).toMatchObject({ providerId: 501, genres: ['Puzzle'], modes: ['solo', 'coop'], summary: 'Portals.' });
+    expect(out.get(620)).toMatchObject({ providerId: 501, genres: ['Puzzle'], modes: ['solo', 'coop'], summary: 'Portals.', coverImageId: 'co1rs4' });
+    expect(out.get(730)?.coverImageId).toBeNull();
     expect(out.get(730)).toMatchObject({ providerId: 502, modes: ['multiplayer'] });
     expect(out.get(4242)).toBeNull();
 
@@ -274,5 +277,37 @@ describe('enrichment worker', () => {
     release();
     await w.idle();
     expect(store.coverage().enriched).toBe(50);
+  });
+});
+
+describe('preview images', () => {
+  it('stores the IGDB cover id and survives an old database without the column', async () => {
+    const { DatabaseSync } = await import('node:sqlite');
+    const { mkdtempSync } = await import('node:fs');
+    const { tmpdir } = await import('node:os');
+    const { join } = await import('node:path');
+    const path = join(mkdtempSync(join(tmpdir(), 'pt-')), 'old.db');
+    const old = new DatabaseSync(path);
+    old.exec("CREATE TABLE game_metadata (app_id INTEGER PRIMARY KEY, provider TEXT, provider_id INTEGER, genres TEXT NOT NULL DEFAULT '[]', themes TEXT NOT NULL DEFAULT '[]', modes TEXT NOT NULL DEFAULT '[]', raw_modes TEXT NOT NULL DEFAULT '[]', summary TEXT, status TEXT NOT NULL DEFAULT 'pending', attempts INTEGER NOT NULL DEFAULT 0, last_error TEXT, next_attempt_at INTEGER NOT NULL DEFAULT 0, updated_at TEXT)");
+    old.close();
+    const store = new Store(path);
+    seed(store, 1);
+    store.saveMetadata(1, 'igdb', { ...meta(['Puzzle']), coverImageId: 'co1abc' }, 'x');
+    expect(store.allRecords()[0]!.metadata?.coverImageId).toBe('co1abc');
+    store.close();
+  });
+
+  it('builds Steam capsule URLs first, IGDB cover last', async () => {
+    const { previewImages } = await import('../server/images');
+    expect(previewImages(620, 'co1abc').map((i) => i.url)).toEqual([
+      'https://cdn.cloudflare.steamstatic.com/steam/apps/620/capsule_231x87.jpg',
+      'https://cdn.cloudflare.steamstatic.com/steam/apps/620/header.jpg',
+      'https://images.igdb.com/igdb/image/upload/t_cover_small/co1abc.jpg',
+    ]);
+    expect(previewImages(620, null)).toHaveLength(2);
+  });
+
+  it('ignores cover ids that are not plain identifiers', () => {
+    expect(normalizeIgdbGame({ id: 1, cover: { image_id: '../x' } }).coverImageId).toBeNull();
   });
 });

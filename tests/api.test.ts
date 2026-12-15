@@ -82,6 +82,7 @@ describe('demo flow without any credentials', () => {
       shown: [],
     });
     expect(first.data.kind).toBe('pick');
+    if (first.data.kind === 'pick') expect(first.data.images?.[0]?.url).toContain(`/apps/${first.data.pick.appId}/`);
 
     await worker.idle();
     const cov = ((await (await fetch(base + '/api/status')).json()) as AppStatus).coverage;

@@ -38,6 +38,7 @@ export function game(opts: {
             modes: status === 'enriched' ? (opts.modes ?? ['solo']) : [],
             rawModes: [],
             summary: null,
+            coverImageId: null,
             status,
             attempts: 0,
             lastError: null,

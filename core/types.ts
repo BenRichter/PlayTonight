@@ -39,6 +39,8 @@ export interface GameMetadata {
   /** Raw provider mode labels, for transparency. */
   rawModes: string[];
   summary: string | null;
+  /** IGDB cover image id, used for a small preview. */
+  coverImageId: string | null;
   status: EnrichmentStatus;
   attempts: number;
   lastError: string | null;
@@ -118,8 +120,21 @@ export interface Pick {
   askSessionLength: boolean;
 }
 
+/** Candidate preview images, best first. The client falls back down the list if one fails to load. */
+export interface PreviewImage {
+  url: string;
+  kind: 'capsule' | 'cover';
+}
+
 export type RecommendResult =
-  | { kind: 'pick'; pick: Pick; explanation: string; caveatText: string[]; remaining: number }
+  | {
+      kind: 'pick';
+      pick: Pick;
+      explanation: string;
+      caveatText: string[];
+      remaining: number;
+      images?: PreviewImage[];
+    }
   | { kind: 'no_confirmed_fit'; tentativeAvailable: boolean }
   | { kind: 'exhausted' }
   | { kind: 'empty_library' };

@@ -5,6 +5,7 @@ import type {
   FeedbackKind,
   MoodAnswer,
   Pick,
+  PreviewImage,
   RecommendResult,
   TimeAnswer,
 } from '../../core/types';
@@ -165,6 +166,7 @@ export function Picker() {
           key={result.pick.appId}
           headingRef={resultHeading}
           pick={result.pick}
+          images={result.images ?? []}
           explanation={result.explanation}
           caveats={result.caveatText}
           answers={complete}
@@ -228,14 +230,33 @@ export function Picker() {
   );
 }
 
+/** Tries each candidate image in turn; renders nothing if none loads (e.g. offline). */
+function Thumb({ images }: { images: PreviewImage[] }) {
+  const [index, setIndex] = useState(0);
+  const img = images[index];
+  if (!img) return null;
+  return (
+    <img
+      className={`thumb ${img.kind}`}
+      src={img.url}
+      alt=""
+      loading="eager"
+      decoding="async"
+      referrerPolicy="no-referrer"
+      onError={() => setIndex((i) => i + 1)}
+    />
+  );
+}
+
 function PickCard(props: {
   pick: Pick;
+  images: PreviewImage[];
   explanation: string;
   caveats: string[];
   answers: Answers;
   headingRef: React.RefObject<HTMLHeadingElement | null>;
 }) {
-  const { pick, answers, explanation, caveats, headingRef } = props;
+  const { pick, answers, explanation, caveats, headingRef, images } = props;
   const [given, setGiven] = useState<FeedbackKind | null>(null);
   const [easyAnswered, setEasyAnswered] = useState<boolean | null>(null);
   const [sessionAnswered, setSessionAnswered] = useState<number | null>(null);
@@ -255,11 +276,16 @@ function PickCard(props: {
 
   return (
     <article className={pick.tentative ? 'card pick tentative' : 'card pick'} aria-labelledby="pick-title">
-      {pick.tentative && <p className="badge warn">Tentative pick</p>}
-      <h2 id="pick-title" ref={headingRef} tabIndex={-1}>
-        {pick.title}
-      </h2>
-      {pick.mode && <p className="badge">{MODE_LABEL[pick.mode]}</p>}
+      <div className="pick-head">
+        <Thumb images={images} />
+        <div>
+          {pick.tentative && <p className="badge warn">Tentative pick</p>}
+          <h2 id="pick-title" ref={headingRef} tabIndex={-1}>
+            {pick.title}
+          </h2>
+          {pick.mode && <p className="badge">{MODE_LABEL[pick.mode]}</p>}
+        </div>
+      </div>
       {explanation && <p className="reason">{explanation}</p>}
       {caveats.length > 0 && (
         <ul className="caveats" aria-label="What we don't know">

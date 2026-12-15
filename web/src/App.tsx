@@ -42,7 +42,10 @@ export function App() {
     <>
       <header className="topbar">
         <div className="topbar-inner">
-          <p className="brand">Play Tonight</p>
+          <p className="brand">
+            <img className="brand-logo" src="/favicon.svg" alt="" width={28} height={28} />
+            Play Tonight
+          </p>
           {!needsSetup && (
             <nav aria-label="Main" className="tabs">
               <button

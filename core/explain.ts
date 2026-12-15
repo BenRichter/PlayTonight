@@ -70,6 +70,16 @@ export const CAVEAT_TEXT: Record<CaveatCode, string> = {
   long_break: 'Last played over a year ago',
 };
 
+/** Rough on purpose: Steam's last-played date is the only source. */
+function breakPhrase(days: number): string {
+  const years = Math.floor(days / 365);
+  return years >= 2 ? `over ${years} years` : 'over a year';
+}
+
 export function caveatText(pick: Pick): string[] {
-  return pick.caveats.map((c) => CAVEAT_TEXT[c]);
+  return pick.caveats.map((c) =>
+    c === 'long_break' && pick.daysSinceLastPlayed !== undefined
+      ? `Last played ${breakPhrase(pick.daysSinceLastPlayed)} ago`
+      : CAVEAT_TEXT[c],
+  );
 }

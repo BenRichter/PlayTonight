@@ -256,6 +256,7 @@ function evaluate(
       installed: rec.installed ?? null,
       askEasyToStop: !facts.easyToStop,
       askSessionLength: !facts.minSessionMinutes && (time === '15' || time === '30'),
+      ...(caveats.includes('long_break') && daysSince !== null ? { daysSinceLastPlayed: daysSince } : {}),
     },
   };
 }

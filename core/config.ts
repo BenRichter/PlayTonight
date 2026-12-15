@@ -45,6 +45,16 @@ export const WEIGHTS = {
 } as const;
 
 /**
+ * Re-entry cost (research: the "return experience"). After a long break, controls,
+ * story and where you were are forgotten, so having played a game counts for less.
+ * Source is Steam's last-played date; without it (or without a clock) nothing changes.
+ * Familiarity keeps full weight up to `freshDays`, then falls linearly to
+ * `staleFloor` × its weight at `staleDays`. From `longBreakDays` on the card says
+ * when it was last played, unless tonight is explicitly about learning something.
+ */
+export const REENTRY = { freshDays: 30, longBreakDays: 90, staleDays: 365, staleFloor: 0.3 } as const;
+
+/**
  * Feedback decay. Mood/effort/good-fit feedback loses half its weight every
  * `halfLifeDays`; below `minWeight` it is ignored. Facts you set explicitly
  * (hide, easy to stop, session length) never decay.

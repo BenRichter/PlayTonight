@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { rank } from '../core/rank';
 import { recommend } from '../core/recommend';
+import { breakPhrase } from '../core/explain';
 import { deriveSignals } from '../core/signals';
 import type { Answers, GameRecord } from '../core/types';
 import { ans, game } from './helpers';
@@ -262,6 +263,73 @@ describe('feedback decay', () => {
     const freshAged = withAge(fresh, 1);
     const out = rank({ records: [old, freshAged], answers: ans('60', 'some', 'unwind'), shown: [], now: NOW });
     expect(out.confirmed[0]!.appId).toBe(old.game.appId);
+  });
+});
+
+describe('re-entry cost after a long break', () => {
+  const NOW = Date.parse('2026-12-15T00:00:00Z');
+  const playedDaysAgo = (d: number) => Math.floor((NOW - d * 86_400_000) / 1000);
+  const tired = ans('60', 'none', 'unwind');
+
+  it('derives days since last played from Steam, only with a clock', () => {
+    const g = game({ playtime: 600, lastPlayed: playedDaysAgo(200) });
+    expect(deriveSignals(g, NOW).facts.daysSinceLastPlayed).toEqual({ value: 200, source: 'steam' });
+    expect(deriveSignals(g).facts.daysSinceLastPlayed).toBeNull();
+    expect(deriveSignals(game({ playtime: 600 }), NOW).facts.daysSinceLastPlayed).toBeNull();
+  });
+
+  it('familiarity fades with the break: full when fresh, floored when stale', () => {
+    const score = (days: number) => {
+      const g = game({ playtime: 600, lastPlayed: playedDaysAgo(days) });
+      return rank({ records: [g], answers: tired, shown: [], now: NOW }).confirmed[0]!.score;
+    };
+    expect(score(10)).toBe(1.0);
+    expect(score(30)).toBe(1.0);
+    expect(score(365)).toBeCloseTo(0.3);
+    expect(score(2000)).toBeCloseTo(0.3);
+    expect(score(197.5)).toBeCloseTo(0.65, 1);
+  });
+
+  it('on a tired evening a recently played game beats one left for a year', () => {
+    const stale = game({ appId: 1, playtime: 3000, lastPlayed: playedDaysAgo(400) });
+    const fresh = game({ appId: 2, playtime: 30, lastPlayed: playedDaysAgo(20) });
+    const out = rank({ records: [stale, fresh], answers: tired, shown: [], now: NOW, seed: 'x' });
+    expect(ids(out.confirmed)).toEqual([2, 1]);
+  });
+
+  it('a long break is a caveat with a rough date, never a reason', () => {
+    const g = game({ playtime: 600, genres: ['Puzzle'], lastPlayed: playedDaysAgo(270) });
+    const r = recommend({ records: [g], answers: tired, shown: [], allowTentative: false, now: NOW });
+    expect(r.kind).toBe('pick');
+    if (r.kind !== 'pick') return;
+    expect(r.pick.caveats).toContain('long_break');
+    expect(r.pick.daysSinceLastPlayed).toBe(270);
+    expect(r.caveatText).toContain('Last played about 9 months ago, so getting back in may take a moment.');
+    expect(r.explanation).toMatch(/^You've played this before/);
+  });
+
+  it('no caveat for short breaks, unknown dates, missing clock or a "learn" evening', () => {
+    const caveats = (rec: GameRecord, a = tired, now: number | null = NOW) =>
+      rank({ records: [rec], answers: a, shown: [], now: now ?? undefined }).confirmed[0]!.caveats;
+    const stale = game({ playtime: 600, genres: ['Puzzle'], lastPlayed: playedDaysAgo(200) });
+    expect(caveats(game({ playtime: 600, genres: ['Puzzle'], lastPlayed: playedDaysAgo(60) }))).not.toContain('long_break');
+    expect(caveats(game({ playtime: 600, genres: ['Puzzle'] }))).not.toContain('long_break');
+    expect(caveats(stale, tired, null)).not.toContain('long_break');
+    expect(caveats(stale, ans('60', 'learn', 'unwind'))).not.toContain('long_break');
+    expect(caveats(stale, ans('60', 'some', 'unwind'))).toContain('long_break');
+  });
+
+  it('play in the last two weeks wins over a contradicting old date', () => {
+    const g = game({ playtime: 600, recent: 45, genres: ['Puzzle'], lastPlayed: playedDaysAgo(500) });
+    const r = recommend({ records: [g], answers: tired, shown: [], allowTentative: false, now: NOW });
+    expect(r.kind === 'pick' && r.pick.caveats).not.toContain('long_break');
+    expect(r.kind === 'pick' && r.pick.reasons.map((x) => x.code)).toContain('played_recently');
+  });
+
+  it('phrases the break roughly', () => {
+    expect(breakPhrase(95)).toBe('about 3 months');
+    expect(breakPhrase(400)).toBe('over a year');
+    expect(breakPhrase(1100)).toBe('over 3 years');
   });
 });
 

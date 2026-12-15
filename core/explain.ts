@@ -57,8 +57,21 @@ export const CAVEAT_TEXT: Record<CaveatCode, string> = {
   no_metadata: 'No genre or mode info found for this game, so the mood match is unchecked.',
   multiplayer_not_coop: "Lists multiplayer, but that doesn't confirm you can invite a friend.",
   hard_to_stop: "You said it's hard to stop.",
+  long_break: 'You haven\'t played it in a while, so getting back in may take a moment.',
 };
 
+/** "about 3 months", "over a year" — rough on purpose; Steam's date is the only source. */
+export function breakPhrase(days: number): string {
+  if (days >= 730) return `over ${Math.floor(days / 365)} years`;
+  if (days >= 365) return 'over a year';
+  const months = Math.max(1, Math.round(days / 30));
+  return `about ${months} month${months === 1 ? '' : 's'}`;
+}
+
 export function caveatText(pick: Pick): string[] {
-  return pick.caveats.map((c) => CAVEAT_TEXT[c]);
+  return pick.caveats.map((c) =>
+    c === 'long_break' && pick.daysSinceLastPlayed !== undefined
+      ? `Last played ${breakPhrase(pick.daysSinceLastPlayed)} ago, so getting back in may take a moment.`
+      : CAVEAT_TEXT[c],
+  );
 }

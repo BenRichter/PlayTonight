@@ -16,6 +16,8 @@ export interface Signals {
   facts: {
     playedBefore: Known<boolean> | null;
     playedRecently: Known<boolean> | null;
+    /** Whole days since Steam last saw it played. `null` without a date or without a clock. */
+    daysSinceLastPlayed: Known<number> | null;
     modes: Known<PlayMode[]> | null;
     easyToStop: Known<boolean> | null;
     minSessionMinutes: Known<number> | null;
@@ -28,13 +30,20 @@ export interface Signals {
   metadataStatus: EnrichmentStatus | 'missing';
 }
 
-export function deriveSignals(rec: GameRecord): Signals {
+const DAY_MS = 86_400_000;
+
+/** `now` (ms) is only used for day counts; omit it and time-based facts stay unknown. */
+export function deriveSignals(rec: GameRecord, now?: number): Signals {
   const { game, metadata, user } = rec;
 
   const playedBefore: Known<boolean> | null =
     game.playtimeForever === null ? null : { value: game.playtimeForever > 0, source: 'steam' };
   const playedRecently: Known<boolean> | null =
     game.playtime2Weeks === null ? null : { value: game.playtime2Weeks > 0, source: 'steam' };
+  const daysSinceLastPlayed: Known<number> | null =
+    now === undefined || game.lastPlayedAt === null
+      ? null
+      : { value: Math.max(0, Math.floor((now - game.lastPlayedAt * 1000) / DAY_MS)), source: 'steam' };
 
   const enriched = metadata?.status === 'enriched';
   // Modes are only a fact when the provider actually lists some.
@@ -68,6 +77,7 @@ export function deriveSignals(rec: GameRecord): Signals {
     facts: {
       playedBefore,
       playedRecently,
+      daysSinceLastPlayed,
       modes,
       easyToStop,
       minSessionMinutes,

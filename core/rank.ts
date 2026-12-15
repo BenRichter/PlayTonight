@@ -3,6 +3,7 @@ import {
   FEEDBACK_DECAY,
   MOOD_GENRES,
   MOOD_THEMES,
+  REENTRY,
   REQUIRES_VERIFIED_FIT,
   TIME_BUDGET_MINUTES,
   WEIGHTS,
@@ -78,6 +79,17 @@ export function feedbackWeight(ev: FeedbackEvent, now: number | undefined): numb
   return w < FEEDBACK_DECAY.minWeight ? 0 : w;
 }
 
+/**
+ * Share of the familiarity bonus left after a break: 1 up to REENTRY.freshDays, then
+ * linear down to REENTRY.staleFloor at REENTRY.staleDays. Unknown break → 1.
+ */
+export function familiarityFreshness(days: number | null): number {
+  if (days === null || days <= REENTRY.freshDays) return 1;
+  if (days >= REENTRY.staleDays) return REENTRY.staleFloor;
+  const t = (days - REENTRY.freshDays) / (REENTRY.staleDays - REENTRY.freshDays);
+  return 1 - t * (1 - REENTRY.staleFloor);
+}
+
 /** Strongest (freshest) matching event's weight. */
 function strongest(events: FeedbackEvent[], match: (f: FeedbackEvent) => boolean, now: number | undefined): number {
   return events.filter(match).reduce((m, f) => Math.max(m, feedbackWeight(f, now)), 0);
@@ -104,7 +116,7 @@ function evaluate(
   now: number | undefined,
   onlyInstalled: boolean,
 ): Evaluated | ExclusionCode {
-  const s = deriveSignals(rec);
+  const s = deriveSignals(rec, now);
   const { facts } = s;
   const { time, effort, mood } = answers;
 
@@ -139,8 +151,12 @@ function evaluate(
   const reasons: Reason[] = [];
   const caveats: CaveatCode[] = [];
 
+  // Play in the last two weeks is the more direct fact; a contradicting old date is ignored.
+  const daysAway = facts.playedRecently?.value ? null : (facts.daysSinceLastPlayed?.value ?? null);
+  const longBreak = facts.playedBefore?.value === true && daysAway !== null && daysAway >= REENTRY.longBreakDays;
+
   if (facts.playedBefore?.value) {
-    const w = WEIGHTS.familiarity[effort];
+    const w = WEIGHTS.familiarity[effort] * familiarityFreshness(daysAway);
     if (w > 0) {
       score += w;
       reasons.push({ code: 'played_before' });
@@ -215,6 +231,8 @@ function evaluate(
   if ((time === '15' || time === '30') && !facts.minSessionMinutes && !userSaysEasyToStop) {
     caveats.push('unknown_session_length');
   }
+  // Re-learning is the point of a "learn" evening, so the break isn't worth flagging then.
+  if (longBreak && effort !== 'learn') caveats.push('long_break');
   if (s.metadataStatus === 'pending' || s.metadataStatus === 'missing') caveats.push('metadata_pending');
   else if (s.metadataStatus !== 'enriched') caveats.push('no_metadata');
   if (!verified) caveats.unshift('tentative');
@@ -232,6 +250,7 @@ function evaluate(
       installed: rec.installed ?? null,
       askEasyToStop: !facts.easyToStop,
       askSessionLength: !facts.minSessionMinutes && (time === '15' || time === '30'),
+      ...(caveats.includes('long_break') && daysAway !== null ? { daysSinceLastPlayed: daysAway } : {}),
     },
   };
 }

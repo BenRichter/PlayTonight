@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import type { AppStatus } from '../../core/types';
 import { api, ApiError } from './api';
 import { SteamKeyForm, TwitchKeyForm } from './Credentials';
@@ -8,6 +8,7 @@ export function Settings(props: { status: AppStatus; onStatus: (s: AppStatus) =>
   const [hidden, setHidden] = useState<Array<{ appId: number; title: string }>>([]);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const [steamId, setSteamId] = useState('');
   const cov = status.coverage;
 
   const { onStatus } = props;
@@ -55,6 +56,21 @@ export function Settings(props: { status: AppStatus; onStatus: (s: AppStatus) =>
     }
   }
 
+  async function importSteam(e: FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setMessage(null);
+    try {
+      const { report, status: next } = await api.setup({ mode: 'steam', steamId: steamId.trim() });
+      setMessage(report.message);
+      props.onStatus(next);
+    } catch (err) {
+      setMessage(err instanceof ApiError ? err.message : 'Import failed.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function unhide(appId: number) {
     await api.unhide(appId);
     setHidden((h) => h.filter((g) => g.appId !== appId));
@@ -82,9 +98,40 @@ export function Settings(props: { status: AppStatus; onStatus: (s: AppStatus) =>
             {message}
           </p>
         )}
-        <button type="button" className="primary" disabled={busy} onClick={() => void sync()}>
-          {busy ? 'Syncing…' : 'Sync library'}
+        <button type="button" className={status.mode === 'demo' ? 'ghost' : 'primary'} disabled={busy} onClick={() => void sync()}>
+          {busy ? 'Syncing…' : status.mode === 'demo' ? 'Reload demo library' : 'Sync library'}
         </button>
+
+        {status.mode === 'demo' && (
+          <form className="switch-account" onSubmit={(e) => void importSteam(e)}>
+            <h4>Use your Steam library instead</h4>
+            <label htmlFor="settings-steamid">SteamID64</label>
+            <input
+              id="settings-steamid"
+              inputMode="numeric"
+              autoComplete="off"
+              placeholder="7656119…"
+              value={steamId}
+              onChange={(e) => setSteamId(e.target.value)}
+              aria-describedby="settings-steamid-help"
+            />
+            <p id="settings-steamid-help" className="muted small">
+              Shown on{' '}
+              <a href="https://store.steampowered.com/account/" target="_blank" rel="noreferrer">
+                your Steam account page
+              </a>
+              . Game details must be public. Replaces the demo library and its feedback; API keys are kept.
+              {!status.steamKeyConfigured && ' Add your Steam API key under “API keys” first.'}
+            </p>
+            <button
+              type="submit"
+              className="primary"
+              disabled={busy || !status.steamKeyConfigured || !/^\d{17}$/.test(steamId.trim())}
+            >
+              {busy ? 'Importing…' : 'Import Steam library'}
+            </button>
+          </form>
+        )}
       </div>
 
       <div className="panel">

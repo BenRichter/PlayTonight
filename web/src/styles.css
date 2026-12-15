@@ -166,6 +166,8 @@ label { color: var(--text); }
 }
 
 /* ---- Keys ---- */
+.switch-account { margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid var(--line); }
+.switch-account h4 { margin-top: 0; }
 label { display: block; margin-top: 0.5rem; }
 h4 { margin: 1.1rem 0 0.25rem; color: var(--heading); font-size: 0.95rem; }
 code { font-family: ui-monospace, 'SFMono-Regular', Menlo, monospace; font-size: 0.85em; background: rgba(0, 0, 0, 0.3); padding: 0.05rem 0.3rem; border-radius: 2px; }

@@ -264,3 +264,24 @@ describe('feedback decay', () => {
     expect(out.confirmed[0]!.appId).toBe(old.game.appId);
   });
 });
+
+describe('only installed', () => {
+  it('keeps installed games, drops not-installed and unknown ones', () => {
+    const inst = { ...game({ playtime: 10, genres: ['Puzzle'] }), installed: true };
+    const notInst = { ...game({ playtime: 10, genres: ['Puzzle'] }), installed: false };
+    const unknown = game({ playtime: 10, genres: ['Puzzle'] });
+    const out = rank({ records: [inst, notInst, unknown], answers: ans('60', 'none', 'unwind'), shown: [], onlyInstalled: true });
+    expect(ids(out.confirmed)).toEqual([inst.game.appId]);
+    expect(out.excluded.get(notInst.game.appId)).toBe('not_installed');
+    expect(out.excluded.get(unknown.game.appId)).toBe('not_installed');
+    expect(out.confirmed[0]!.installed).toBe(true);
+  });
+
+  it('without the filter, install state is only reported, not scored', () => {
+    const inst = { ...game({ appId: 1, playtime: 10, genres: ['Puzzle'] }), installed: true };
+    const notInst = { ...game({ appId: 2, playtime: 10, genres: ['Puzzle'] }), installed: false };
+    const out = rank({ records: [inst, notInst], answers: ans('60', 'none', 'unwind'), shown: [] });
+    expect(out.confirmed[0]!.score).toBe(out.confirmed[1]!.score);
+    expect(out.confirmed.find((p) => p.appId === 2)!.installed).toBe(false);
+  });
+});

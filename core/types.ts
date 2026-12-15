@@ -77,6 +77,8 @@ export interface GameRecord {
   game: OwnedGame;
   metadata: GameMetadata | null;
   user: UserState;
+  /** From the local Steam client's manifests. `null`/absent = unknown (no client found). */
+  installed?: boolean | null;
 }
 
 export type ReasonCode =
@@ -114,6 +116,8 @@ export interface Pick {
   reasons: Reason[];
   caveats: CaveatCode[];
   tentative: boolean;
+  /** Known install state, or null when the local Steam client couldn't be read. */
+  installed: boolean | null;
   /** True when the card should offer a one-tap "Easy to stop?" correction. */
   askEasyToStop: boolean;
   /** True when the card should offer a one-tap session-length correction. */
@@ -165,6 +169,7 @@ export interface AppStatus {
   gameCount: number;
   lastSync: SyncReport | null;
   coverage: CoverageReport;
+  install: { available: boolean; installedCount: number; libraries: number; note: string | null };
   steamKeyConfigured: boolean;
   igdbConfigured: boolean;
   /** Where each key comes from. Values are never exposed. */

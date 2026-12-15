@@ -6,6 +6,7 @@ import type { Answers, AppStatus, RecommendResult } from '../core/types';
 import { request } from 'node:http';
 import { createApi } from '../server/app';
 import { CredentialStore } from '../server/credentials';
+import { FixtureInstallSource } from '../server/installed';
 import type { LibraryProvider } from '../server/steam';
 import { EnrichmentWorker } from '../server/enrichment';
 import { FixtureMetadataProvider } from '../server/igdb';
@@ -37,6 +38,10 @@ beforeEach(async () => {
     store,
     worker,
     credentials,
+    installSource: {
+      scan: async () => ({ available: false, steamRoot: null, libraries: [], installed: new Set(), note: 'No Steam client found.' }),
+    },
+    demoInstall: new FixtureInstallSource([413150, 620, 646570]),
     makeSteam: fakeSteam,
     makeIgdb: () => ({ name: 'igdb', batchSize: 10, lookup: async (ids) => new Map(ids.map((i) => [i, null])) }),
     demoLibrary: new FixtureLibraryProvider(join(fixtures, 'demo-owned-games.json')),
@@ -58,10 +63,10 @@ async function post<T>(path: string, body: unknown = {}): Promise<{ status: numb
   return { status: res.status, data: (await res.json()) as T };
 }
 
-async function round(answers: Answers, allowTentative = false) {
+async function round(answers: Answers, allowTentative = false, onlyInstalled = false) {
   const shown: number[] = [];
   for (;;) {
-    const { data } = await post<RecommendResult>('/api/recommend', { answers, shown, allowTentative, seed: 'r1' });
+    const { data } = await post<RecommendResult>('/api/recommend', { answers, shown, allowTentative, onlyInstalled, seed: 'r1' });
     if (data.kind !== 'pick') return { shown, end: data };
     shown.push(data.pick.appId);
   }
@@ -224,5 +229,35 @@ describe('API keys entered in the app', () => {
     // same-origin browser request is fine
     const u = new URL(base);
     expect(await raw('POST', '/api/credentials', { ...json, Origin: `http://${u.host}` }, body)).toBe(200);
+  });
+});
+
+describe('installed games', () => {
+  it('demo: "only installed" filter and install state on the card', async () => {
+    await post('/api/setup', { mode: 'demo' });
+    await worker.idle();
+    const st = (await (await fetch(base + '/api/status')).json()) as AppStatus;
+    expect(st.install).toMatchObject({ available: true, installedCount: 3 });
+
+    const r = await round({ time: '60', effort: 'none', mood: 'unwind' }, false, true);
+    expect(r.shown.length).toBeGreaterThan(0);
+    expect(r.shown.every((id) => [413150, 620, 646570].includes(id))).toBe(true);
+
+    const all = await post<RecommendResult>('/api/recommend', {
+      answers: { time: '60', effort: 'none', mood: 'unwind' },
+      shown: [413150, 620, 646570],
+    });
+    expect(all.data.kind === 'pick' && all.data.pick.installed).toBe(false);
+  });
+
+  it('without a local Steam client, install state is unknown and the filter is refused', async () => {
+    await post('/api/credentials', { steamApiKey: STEAM_KEY });
+    await post('/api/setup', { mode: 'steam', steamId: '76561197960287930' });
+    const st = (await (await fetch(base + '/api/status')).json()) as AppStatus;
+    expect(st.install).toMatchObject({ available: false, note: 'No Steam client found.' });
+    const pick = await post<RecommendResult>('/api/recommend', { answers: { time: '60', effort: 'none', mood: 'unwind' }, shown: [] });
+    expect(pick.data.kind === 'pick' && pick.data.pick.installed).toBeNull();
+    const filtered = await post('/api/recommend', { answers: { time: '60', effort: 'none', mood: 'unwind' }, shown: [], onlyInstalled: true });
+    expect(filtered.status).toBe(409);
   });
 });

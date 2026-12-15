@@ -5,6 +5,7 @@ import type { Answers, AppStatus, FeedbackKind, PlayMode } from '../core/types';
 import { CredentialError, type CredentialKey, type CredentialStore } from './credentials';
 import type { EnrichmentWorker } from './enrichment';
 import { previewImages } from './images';
+import type { InstallScan, InstallSource } from './installed';
 import type { MetadataProvider } from './igdb';
 import { STEAM_ID64, syncLibrary, type LibraryProvider } from './steam';
 import type { Store } from './store';
@@ -15,6 +16,9 @@ export interface AppDeps {
   /** Library source for demo mode. */
   demoLibrary: LibraryProvider;
   demoMetadata: MetadataProvider;
+  /** Local install state: the Steam client's manifests, and a fixture for the demo. */
+  installSource: InstallSource;
+  demoInstall: InstallSource;
   /** Keys from .env or saved in-app. Read only on the server. */
   credentials: CredentialStore;
   makeSteam: (apiKey: string) => LibraryProvider;
@@ -136,8 +140,25 @@ export function createApi(deps: AppDeps) {
     worker.start();
   }
 
-  function status(): AppStatus {
+  async function installScan(): Promise<InstallScan | null> {
+    const m = mode();
+    if (m === 'none') return null;
+    try {
+      return await (m === 'demo' ? deps.demoInstall : deps.installSource).scan();
+    } catch {
+      return null;
+    }
+  }
+
+  async function status(): Promise<AppStatus> {
+    const scan = await installScan();
     return {
+      install: {
+        available: scan?.available ?? false,
+        installedCount: scan?.installed.size ?? 0,
+        libraries: scan?.libraries.length ?? 0,
+        note: scan?.note ?? null,
+      },
       mode: mode(),
       steamId: store.getSetting('steamId'),
       gameCount: store.countGames(),
@@ -180,23 +201,32 @@ export function createApi(deps: AppDeps) {
       } else throw new HttpError(400, 'mode must be demo or steam');
       activateProvider();
       const report = await sync();
-      return { report, status: status() };
+      return { report, status: await status() };
     },
 
-    'POST /api/sync': async () => ({ report: await sync(), status: status() }),
+    'POST /api/sync': async () => ({ report: await sync(), status: await status() }),
 
-    'POST /api/reset': () => {
+    'POST /api/reset': async () => {
       worker.setProvider(null, null);
       store.resetAll();
-      return status();
+      return await status();
     },
 
-    'POST /api/recommend': (body) => {
+    'POST /api/recommend': async (body) => {
       const answers = parseAnswers(body.answers);
       const shown = Array.isArray(body.shown) ? body.shown.map(parseAppId) : [];
-      const records = store.allRecords();
+      const scan = await installScan();
+      const records = store.allRecords().map((r) => ({
+        ...r,
+        installed: scan?.available ? scan.installed.has(r.game.appId) : null,
+      }));
+      const onlyInstalled = body.onlyInstalled === true;
+      if (onlyInstalled && !scan?.available) {
+        throw new HttpError(409, 'Install state is unknown: no local Steam client was found.');
+      }
       const result = recommend({
         records,
+        onlyInstalled,
         answers,
         shown,
         allowTentative: body.allowTentative === true,
@@ -236,13 +266,13 @@ export function createApi(deps: AppDeps) {
       return { ok: true };
     },
 
-    'POST /api/enrichment/retry': () => {
+    'POST /api/enrichment/retry': async () => {
       if (!worker.coverage().providerAvailable) throw new HttpError(409, 'No metadata provider configured.');
-      return { queued: worker.retryLookups(), status: status() };
+      return { queued: worker.retryLookups(), status: await status() };
     },
 
     // Write-only: keys can be set or removed, never read back.
-    'POST /api/credentials': (body) => {
+    'POST /api/credentials': async (body) => {
       const patch: Partial<Record<CredentialKey, string | null>> = {};
       for (const k of ['steamApiKey', 'twitchClientId', 'twitchClientSecret'] as const) {
         if (!(k in body)) continue;
@@ -258,7 +288,7 @@ export function createApi(deps: AppDeps) {
       }
       const twitchChanged = 'twitchClientId' in patch || 'twitchClientSecret' in patch;
       if (twitchChanged && mode() === 'steam') activateProvider();
-      return status();
+      return await status();
     },
 
     'GET /api/hidden': () => store.hiddenGames(),

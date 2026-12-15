@@ -71,7 +71,7 @@ export function App() {
         ) : view === 'settings' ? (
           <Settings status={status} onStatus={setStatus} refresh={refresh} />
         ) : (
-          <Picker />
+          <Picker installAvailable={status.install.available} />
         )}
       </main>
     </>

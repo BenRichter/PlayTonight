@@ -16,7 +16,7 @@ npm test -- tests/ranking.test.ts -t "decay" # tests matching a name
 npm run build && npm start                   # production: server serves dist/
 ```
 
-Tests never need credentials; Steam, Twitch/IGDB and the Steam client are mocked or faked. The demo (fixtures in `fixtures/`) must keep working with no keys at all.
+Tests never need credentials; Steam, Twitch/IGDB and the Steam client are mocked or faked. The demo (fixtures in `fixtures/`) must keep working with no keys at all; it is disabled whenever a Steam key is configured (`leaveDemoIfKeyed` in `server/app.ts`).
 
 ## Architecture
 

@@ -261,3 +261,29 @@ describe('installed games', () => {
     expect(filtered.status).toBe(409);
   });
 });
+
+describe('demo vs. Steam key', () => {
+  it('saving a Steam key ends the demo and returns to setup; keys are kept', async () => {
+    await post('/api/setup', { mode: 'demo' });
+    await post('/api/feedback', { appId: 620, kind: 'hide', answers: { time: '60', effort: 'none', mood: 'unwind' }, mode: null });
+    const r = await post<AppStatus>('/api/credentials', { steamApiKey: STEAM_KEY });
+    expect(r.data).toMatchObject({ mode: 'none', gameCount: 0, steamKeyConfigured: true });
+    expect(store.feedbackCount()).toBe(0);
+    expect(credentials.source('steamApiKey')).toBe('app');
+  });
+
+  it('refuses the demo while a key is set, allows it again once removed', async () => {
+    await post('/api/credentials', { steamApiKey: STEAM_KEY });
+    const refused = await post<{ error: string }>('/api/setup', { mode: 'demo' });
+    expect(refused.status).toBe(409);
+    expect(refused.data.error).toMatch(/Steam API key/);
+    await post('/api/credentials', { steamApiKey: null });
+    expect((await post('/api/setup', { mode: 'demo' })).status).toBe(200);
+  });
+
+  it('saving only Twitch keys keeps the demo running', async () => {
+    await post('/api/setup', { mode: 'demo' });
+    const r = await post<AppStatus>('/api/credentials', { twitchClientId: 'abcdefabcdefabcdefabcdef' });
+    expect(r.data).toMatchObject({ mode: 'demo', gameCount: 22 });
+  });
+});

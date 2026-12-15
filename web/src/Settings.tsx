@@ -1,14 +1,16 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useState } from 'react';
 import type { AppStatus } from '../../core/types';
 import { api, ApiError } from './api';
 import { SteamKeyForm, TwitchKeyForm } from './Credentials';
+
+const SYNC_MIN_MS = 3000;
 
 export function Settings(props: { status: AppStatus; onStatus: (s: AppStatus) => void; refresh: () => Promise<void> }) {
   const { status, refresh } = props;
   const [hidden, setHidden] = useState<Array<{ appId: number; title: string }>>([]);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
-  const [steamId, setSteamId] = useState('');
+  const [syncing, setSyncing] = useState(false);
   const cov = status.coverage;
 
   const { onStatus } = props;
@@ -26,14 +28,19 @@ export function Settings(props: { status: AppStatus; onStatus: (s: AppStatus) =>
 
   async function sync() {
     setBusy(true);
+    setSyncing(true);
     setMessage(null);
+    // The spinner shows for at least SYNC_MIN_MS so a fast sync still reads as "work happened".
+    const minimum = new Promise((r) => setTimeout(r, SYNC_MIN_MS));
     try {
-      const { report, status: next } = await api.sync();
+      const [{ report, status: next }] = await Promise.all([api.sync(), minimum]);
       setMessage(report.message);
       props.onStatus(next);
     } catch (e) {
+      await minimum;
       setMessage(e instanceof ApiError ? e.message : 'Sync failed.');
     } finally {
+      setSyncing(false);
       setBusy(false);
     }
   }
@@ -51,21 +58,6 @@ export function Settings(props: { status: AppStatus; onStatus: (s: AppStatus) =>
       props.onStatus(next);
     } catch (e) {
       setMessage(e instanceof ApiError ? e.message : 'Retry failed.');
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function importSteam(e: FormEvent) {
-    e.preventDefault();
-    setBusy(true);
-    setMessage(null);
-    try {
-      const { report, status: next } = await api.setup({ mode: 'steam', steamId: steamId.trim() });
-      setMessage(report.message);
-      props.onStatus(next);
-    } catch (err) {
-      setMessage(err instanceof ApiError ? err.message : 'Import failed.');
     } finally {
       setBusy(false);
     }
@@ -98,39 +90,22 @@ export function Settings(props: { status: AppStatus; onStatus: (s: AppStatus) =>
             {message}
           </p>
         )}
-        <button type="button" className={status.mode === 'demo' ? 'ghost' : 'primary'} disabled={busy} onClick={() => void sync()}>
-          {busy ? 'Syncing…' : status.mode === 'demo' ? 'Reload demo library' : 'Sync library'}
-        </button>
+        <div className="with-spinner">
+          <button type="button" className={status.mode === 'demo' ? 'ghost' : 'primary'} disabled={busy} onClick={() => void sync()}>
+            {syncing ? 'Syncing…' : status.mode === 'demo' ? 'Reload demo library' : 'Sync library'}
+          </button>
+          {syncing && <span className="spinner" role="status" aria-label="Syncing library" />}
+        </div>
 
         {status.mode === 'demo' && (
-          <form className="switch-account" onSubmit={(e) => void importSteam(e)}>
+          <div className="switch-account">
             <h4>Use your Steam library instead</h4>
-            <label htmlFor="settings-steamid">SteamID64</label>
-            <input
-              id="settings-steamid"
-              inputMode="numeric"
-              autoComplete="off"
-              placeholder="7656119…"
-              value={steamId}
-              onChange={(e) => setSteamId(e.target.value)}
-              aria-describedby="settings-steamid-help"
-            />
-            <p id="settings-steamid-help" className="muted small">
-              Shown on{' '}
-              <a href="https://store.steampowered.com/account/" target="_blank" rel="noreferrer">
-                your Steam account page
-              </a>
-              . Game details must be public. Replaces the demo library and its feedback; API keys are kept.
-              {!status.steamKeyConfigured && ' Add your Steam API key under “API keys” first.'}
+            <p className="muted small">
+              Add your Steam Web API key. The demo then closes (its data and feedback are discarded) and you’re asked
+              for your SteamID.
             </p>
-            <button
-              type="submit"
-              className="primary"
-              disabled={busy || !status.steamKeyConfigured || !/^\d{17}$/.test(steamId.trim())}
-            >
-              {busy ? 'Importing…' : 'Import Steam library'}
-            </button>
-          </form>
+            <SteamKeyForm status={status} onStatus={props.onStatus} />
+          </div>
         )}
       </div>
 
@@ -194,8 +169,12 @@ export function Settings(props: { status: AppStatus; onStatus: (s: AppStatus) =>
           Kept by the local server only (<code>data/secrets.json</code>, readable by your user only). The browser can set
           or remove them but never read them back.
         </p>
-        <h4>Steam</h4>
-        <SteamKeyForm status={status} onStatus={props.onStatus} />
+        {status.mode !== 'demo' && (
+          <>
+            <h4>Steam</h4>
+            <SteamKeyForm status={status} onStatus={props.onStatus} />
+          </>
+        )}
         <h4>IGDB (via Twitch)</h4>
         <TwitchKeyForm status={status} onStatus={props.onStatus} />
       </div>

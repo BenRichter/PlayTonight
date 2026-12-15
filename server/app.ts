@@ -185,6 +185,9 @@ export function createApi(deps: AppDeps) {
 
     'POST /api/setup': async (body) => {
       if (body.mode === 'demo') {
+        if (steamLibrary()) {
+          throw new HttpError(409, 'The demo is disabled while a Steam API key is set. Remove the key to use the demo.');
+        }
         if (mode() === 'steam' && store.countGames() > 0 && body.confirmReset !== true) {
           throw new HttpError(409, 'Switching to the demo clears your imported library and feedback. Confirm to continue.');
         }
@@ -286,6 +289,7 @@ export function createApi(deps: AppDeps) {
         if (e instanceof CredentialError) throw new HttpError(400, e.message);
         throw e;
       }
+      leaveDemoIfKeyed();
       const twitchChanged = 'twitchClientId' in patch || 'twitchClientSecret' in patch;
       if (twitchChanged && mode() === 'steam') activateProvider();
       return await status();
@@ -300,7 +304,15 @@ export function createApi(deps: AppDeps) {
   };
 
   /** Resume enrichment on boot for whichever mode was active. */
+  /** A Steam key means "use my real library": drop the demo and go back to setup. Keys are kept. */
+  function leaveDemoIfKeyed(): void {
+    if (mode() !== 'demo' || !steamLibrary()) return;
+    worker.setProvider(null, null);
+    store.resetAll();
+  }
+
   function boot(): void {
+    leaveDemoIfKeyed();
     if (mode() !== 'none') activateProvider();
   }
 

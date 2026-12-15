@@ -1,0 +1,687 @@
+{
+ "externalGames": [
+  {
+   "uid": "413150",
+   "game": 1
+  },
+  {
+   "uid": "1145360",
+   "game": 2
+  },
+  {
+   "uid": "289070",
+   "game": 3
+  },
+  {
+   "uid": "620",
+   "game": 4
+  },
+  {
+   "uid": "646570",
+   "game": 5
+  },
+  {
+   "uid": "504230",
+   "game": 6
+  },
+  {
+   "uid": "632470",
+   "game": 7
+  },
+  {
+   "uid": "427520",
+   "game": 8
+  },
+  {
+   "uid": "252950",
+   "game": 9
+  },
+  {
+   "uid": "1426210",
+   "game": 10
+  },
+  {
+   "uid": "548430",
+   "game": 11
+  },
+  {
+   "uid": "1086940",
+   "game": 12
+  },
+  {
+   "uid": "105600",
+   "game": 13
+  },
+  {
+   "uid": "1135690",
+   "game": 14
+  },
+  {
+   "uid": "367520",
+   "game": 15
+  },
+  {
+   "uid": "730",
+   "game": 16
+  },
+  {
+   "uid": "753640",
+   "game": 17
+  },
+  {
+   "uid": "1794680",
+   "game": 18
+  },
+  {
+   "uid": "1455840",
+   "game": 19
+  },
+  {
+   "uid": "2379780",
+   "game": 21
+  }
+ ],
+ "games": [
+  {
+   "id": 1,
+   "name": "Stardew Valley",
+   "genres": [
+    {
+     "name": "Simulator"
+    },
+    {
+     "name": "Role-playing (RPG)"
+    },
+    {
+     "name": "Indie"
+    }
+   ],
+   "themes": [
+    {
+     "name": "Sandbox"
+    }
+   ],
+   "game_modes": [
+    {
+     "name": "Single player"
+    },
+    {
+     "name": "Multiplayer"
+    },
+    {
+     "name": "Co-operative"
+    }
+   ],
+   "summary": "Farming and village life sim."
+  },
+  {
+   "id": 2,
+   "name": "Hades",
+   "genres": [
+    {
+     "name": "Role-playing (RPG)"
+    },
+    {
+     "name": "Hack and slash/Beat 'em up"
+    },
+    {
+     "name": "Indie"
+    }
+   ],
+   "themes": [
+    {
+     "name": "Action"
+    },
+    {
+     "name": "Fantasy"
+    }
+   ],
+   "game_modes": [
+    {
+     "name": "Single player"
+    }
+   ],
+   "summary": "Roguelike dungeon crawler through the underworld."
+  },
+  {
+   "id": 3,
+   "name": "Sid Meier's Civilization VI",
+   "genres": [
+    {
+     "name": "Strategy"
+    },
+    {
+     "name": "Turn-based strategy (TBS)"
+    }
+   ],
+   "themes": [
+    {
+     "name": "Historical"
+    },
+    {
+     "name": "4X (explore, expand, exploit, and exterminate)"
+    }
+   ],
+   "game_modes": [
+    {
+     "name": "Single player"
+    },
+    {
+     "name": "Multiplayer"
+    }
+   ],
+   "summary": "Build an empire through the ages."
+  },
+  {
+   "id": 4,
+   "name": "Portal 2",
+   "genres": [
+    {
+     "name": "Puzzle"
+    },
+    {
+     "name": "Platform"
+    },
+    {
+     "name": "Shooter"
+    }
+   ],
+   "themes": [
+    {
+     "name": "Science fiction"
+    },
+    {
+     "name": "Comedy"
+    }
+   ],
+   "game_modes": [
+    {
+     "name": "Single player"
+    },
+    {
+     "name": "Co-operative"
+    }
+   ],
+   "summary": "First-person portal puzzles, with a separate co-op campaign."
+  },
+  {
+   "id": 5,
+   "name": "Slay the Spire",
+   "genres": [
+    {
+     "name": "Strategy"
+    },
+    {
+     "name": "Card & Board Game"
+    },
+    {
+     "name": "Indie"
+    }
+   ],
+   "themes": [
+    {
+     "name": "Fantasy"
+    }
+   ],
+   "game_modes": [
+    {
+     "name": "Single player"
+    }
+   ],
+   "summary": "Deck-building roguelike climb."
+  },
+  {
+   "id": 6,
+   "name": "Celeste",
+   "genres": [
+    {
+     "name": "Platform"
+    },
+    {
+     "name": "Indie"
+    }
+   ],
+   "themes": [
+    {
+     "name": "Action"
+    }
+   ],
+   "game_modes": [
+    {
+     "name": "Single player"
+    }
+   ],
+   "summary": "Precision platformer about climbing a mountain."
+  },
+  {
+   "id": 7,
+   "name": "Disco Elysium - The Final Cut",
+   "genres": [
+    {
+     "name": "Role-playing (RPG)"
+    },
+    {
+     "name": "Adventure"
+    }
+   ],
+   "themes": [
+    {
+     "name": "Mystery"
+    },
+    {
+     "name": "Drama"
+    }
+   ],
+   "game_modes": [
+    {
+     "name": "Single player"
+    }
+   ],
+   "summary": "Detective RPG driven by dialogue and skills."
+  },
+  {
+   "id": 8,
+   "name": "Factorio",
+   "genres": [
+    {
+     "name": "Simulator"
+    },
+    {
+     "name": "Strategy"
+    },
+    {
+     "name": "Indie"
+    }
+   ],
+   "themes": [
+    {
+     "name": "Science fiction"
+    },
+    {
+     "name": "Sandbox"
+    }
+   ],
+   "game_modes": [
+    {
+     "name": "Single player"
+    },
+    {
+     "name": "Multiplayer"
+    },
+    {
+     "name": "Co-operative"
+    }
+   ],
+   "summary": "Build and optimise factories."
+  },
+  {
+   "id": 9,
+   "name": "Rocket League",
+   "genres": [
+    {
+     "name": "Racing"
+    },
+    {
+     "name": "Sport"
+    }
+   ],
+   "themes": [
+    {
+     "name": "Action"
+    }
+   ],
+   "game_modes": [
+    {
+     "name": "Single player"
+    },
+    {
+     "name": "Multiplayer"
+    },
+    {
+     "name": "Split screen"
+    }
+   ],
+   "summary": "Rocket-powered car football."
+  },
+  {
+   "id": 10,
+   "name": "It Takes Two",
+   "genres": [
+    {
+     "name": "Platform"
+    },
+    {
+     "name": "Adventure"
+    }
+   ],
+   "themes": [
+    {
+     "name": "Action"
+    },
+    {
+     "name": "Comedy"
+    }
+   ],
+   "game_modes": [
+    {
+     "name": "Co-operative"
+    },
+    {
+     "name": "Split screen"
+    }
+   ],
+   "summary": "Two-player-only co-op adventure."
+  },
+  {
+   "id": 11,
+   "name": "Deep Rock Galactic",
+   "genres": [
+    {
+     "name": "Shooter"
+    },
+    {
+     "name": "Indie"
+    }
+   ],
+   "themes": [
+    {
+     "name": "Action"
+    },
+    {
+     "name": "Science fiction"
+    }
+   ],
+   "game_modes": [
+    {
+     "name": "Single player"
+    },
+    {
+     "name": "Multiplayer"
+    },
+    {
+     "name": "Co-operative"
+    }
+   ],
+   "summary": "Co-op mining and bug shooting."
+  },
+  {
+   "id": 12,
+   "name": "Baldur's Gate 3",
+   "genres": [
+    {
+     "name": "Role-playing (RPG)"
+    },
+    {
+     "name": "Strategy"
+    },
+    {
+     "name": "Tactical"
+    },
+    {
+     "name": "Adventure"
+    }
+   ],
+   "themes": [
+    {
+     "name": "Fantasy"
+    }
+   ],
+   "game_modes": [
+    {
+     "name": "Single player"
+    },
+    {
+     "name": "Multiplayer"
+    },
+    {
+     "name": "Co-operative"
+    },
+    {
+     "name": "Split screen"
+    }
+   ],
+   "summary": "Party-based fantasy RPG."
+  },
+  {
+   "id": 13,
+   "name": "Terraria",
+   "genres": [
+    {
+     "name": "Platform"
+    },
+    {
+     "name": "Adventure"
+    },
+    {
+     "name": "Indie"
+    }
+   ],
+   "themes": [
+    {
+     "name": "Action"
+    },
+    {
+     "name": "Sandbox"
+    },
+    {
+     "name": "Survival"
+    }
+   ],
+   "game_modes": [
+    {
+     "name": "Single player"
+    },
+    {
+     "name": "Multiplayer"
+    },
+    {
+     "name": "Co-operative"
+    }
+   ],
+   "summary": "2D sandbox digging and building."
+  },
+  {
+   "id": 14,
+   "name": "Unpacking",
+   "genres": [
+    {
+     "name": "Puzzle"
+    },
+    {
+     "name": "Simulator"
+    },
+    {
+     "name": "Indie"
+    }
+   ],
+   "themes": [
+    {
+     "name": "Drama"
+    }
+   ],
+   "game_modes": [
+    {
+     "name": "Single player"
+    }
+   ],
+   "summary": "Unpack boxes, piece together a life."
+  },
+  {
+   "id": 15,
+   "name": "Hollow Knight",
+   "genres": [
+    {
+     "name": "Platform"
+    },
+    {
+     "name": "Adventure"
+    },
+    {
+     "name": "Indie"
+    }
+   ],
+   "themes": [
+    {
+     "name": "Action"
+    },
+    {
+     "name": "Fantasy"
+    }
+   ],
+   "game_modes": [
+    {
+     "name": "Single player"
+    }
+   ],
+   "summary": "Hand-drawn metroidvania."
+  },
+  {
+   "id": 16,
+   "name": "Counter-Strike 2",
+   "genres": [
+    {
+     "name": "Shooter"
+    },
+    {
+     "name": "Tactical"
+    }
+   ],
+   "themes": [
+    {
+     "name": "Action"
+    },
+    {
+     "name": "Warfare"
+    }
+   ],
+   "game_modes": [
+    {
+     "name": "Multiplayer"
+    }
+   ],
+   "summary": "Competitive team shooter."
+  },
+  {
+   "id": 17,
+   "name": "Outer Wilds",
+   "genres": [
+    {
+     "name": "Puzzle"
+    },
+    {
+     "name": "Adventure"
+    },
+    {
+     "name": "Indie"
+    }
+   ],
+   "themes": [
+    {
+     "name": "Science fiction"
+    },
+    {
+     "name": "Mystery"
+    },
+    {
+     "name": "Open world"
+    }
+   ],
+   "game_modes": [
+    {
+     "name": "Single player"
+    }
+   ],
+   "summary": "Explore a solar system stuck in a time loop."
+  },
+  {
+   "id": 18,
+   "name": "Vampire Survivors",
+   "genres": [
+    {
+     "name": "Shooter"
+    },
+    {
+     "name": "Role-playing (RPG)"
+    },
+    {
+     "name": "Arcade"
+    },
+    {
+     "name": "Indie"
+    }
+   ],
+   "themes": [
+    {
+     "name": "Action"
+    },
+    {
+     "name": "Horror"
+    }
+   ],
+   "game_modes": [
+    {
+     "name": "Single player"
+    },
+    {
+     "name": "Co-operative"
+    }
+   ],
+   "summary": "Survive waves of monsters."
+  },
+  {
+   "id": 19,
+   "name": "Dorfromantik",
+   "genres": [
+    {
+     "name": "Puzzle"
+    },
+    {
+     "name": "Strategy"
+    },
+    {
+     "name": "Simulator"
+    },
+    {
+     "name": "Indie"
+    }
+   ],
+   "themes": [
+    {
+     "name": "Sandbox"
+    }
+   ],
+   "game_modes": [
+    {
+     "name": "Single player"
+    }
+   ],
+   "summary": "Place tiles to grow a calm landscape."
+  },
+  {
+   "id": 21,
+   "name": "Balatro",
+   "genres": [
+    {
+     "name": "Card & Board Game"
+    },
+    {
+     "name": "Strategy"
+    },
+    {
+     "name": "Indie"
+    }
+   ],
+   "themes": [
+    {
+     "name": "Comedy"
+    }
+   ],
+   "game_modes": [
+    {
+     "name": "Single player"
+    }
+   ],
+   "summary": "Poker-themed roguelike deck builder."
+  }
+ ]
+}

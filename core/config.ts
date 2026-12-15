@@ -1,0 +1,90 @@
+// All ranking weights and editable mappings live here.
+// Genres and themes are *hints* about mood — never facts about difficulty or pause-ability.
+import type { MoodAnswer, TimeAnswer } from './types';
+
+export const TIME_BUDGET_MINUTES: Record<TimeAnswer, number> = {
+  '15': 15,
+  '30': 30,
+  '60': Number.POSITIVE_INFINITY,
+  // Unknown length; the real constraint is "can stop at any moment".
+  interruptible: Number.POSITIVE_INFINITY,
+};
+
+/**
+ * Time answers where an unknown session length / stop behaviour is NOT a verified fit.
+ * For these, only candidates with positive evidence are confirmed; everything else is
+ * only offered behind an explicit "Show a tentative pick".
+ */
+export const REQUIRES_VERIFIED_FIT: Record<TimeAnswer, boolean> = {
+  '15': true,
+  interruptible: true,
+  '30': false,
+  '60': false,
+};
+
+export const WEIGHTS = {
+  /** Familiarity is weak: having played doesn't prove a game is easy to resume. */
+  familiarity: { none: 1.0, some: 0.3, learn: 0 },
+  /** Extra when Steam reports play in the last two weeks (fresher in memory). */
+  recentPlay: { none: 0.5, some: 0.2, learn: 0 },
+  moodGenreMatch: 1.0,
+  moodThemeMatch: 0.6,
+  /** Cap on total mood score so a game with many matching tags doesn't dominate. */
+  moodCap: 2.0,
+  coopForSocial: 0.8,
+  multiplayerForSocial: 0.3,
+  goodFitSameMood: 1.2,
+  goodFitOther: 0.3,
+  tooMuchEffort: -2.0,
+  wrongMood: -2.0,
+  /** Known hard-to-stop on a short (but not interruptible) evening. */
+  hardToStopShort: -1.0,
+  /** Positive user facts for short sessions. */
+  userSaidEasyToStop: 0.8,
+  userSaidSessionFits: 0.8,
+} as const;
+
+/** Mood mappings, keyed by IGDB genre / theme names. Edit freely. */
+export const MOOD_GENRES: Record<MoodAnswer, string[]> = {
+  unwind: ['Puzzle', 'Simulator', 'Card & Board Game', 'Point-and-click', 'Music', 'Quiz/Trivia'],
+  absorbed: [
+    'Role-playing (RPG)',
+    'Adventure',
+    'Strategy',
+    'Turn-based strategy (TBS)',
+    'Real Time Strategy (RTS)',
+    'Simulator',
+    'Tactical',
+  ],
+  rush: [
+    'Shooter',
+    'Fighting',
+    'Racing',
+    'Platform',
+    "Hack and slash/Beat 'em up",
+    'Arcade',
+    'Sport',
+  ],
+  social: [],
+};
+
+export const MOOD_THEMES: Record<MoodAnswer, string[]> = {
+  unwind: ['Sandbox', 'Kids', 'Comedy'],
+  absorbed: ['Fantasy', 'Science fiction', 'Open world', 'Mystery', 'Drama', 'Historical'],
+  rush: ['Action', 'Horror', 'Survival', 'Warfare'],
+  social: ['Party'],
+};
+
+/** IGDB game_mode slug/name → normalised mode. Unlisted modes are ignored (kept raw). */
+export const MODE_MAP: Record<string, 'solo' | 'coop' | 'multiplayer'> = {
+  'single-player': 'solo',
+  'single player': 'solo',
+  multiplayer: 'multiplayer',
+  'co-operative': 'coop',
+  'split-screen': 'multiplayer',
+  'split screen': 'multiplayer',
+  'massively-multiplayer-online-mmo': 'multiplayer',
+  'massively multiplayer online (mmo)': 'multiplayer',
+  'battle-royale': 'multiplayer',
+  'battle royale': 'multiplayer',
+};

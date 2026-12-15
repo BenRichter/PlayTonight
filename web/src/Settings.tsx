@@ -1,0 +1,131 @@
+import { useEffect, useState } from 'react';
+import type { AppStatus } from '../../core/types';
+import { api, ApiError } from './api';
+
+export function Settings(props: { status: AppStatus; onStatus: (s: AppStatus) => void; refresh: () => Promise<void> }) {
+  const { status, refresh } = props;
+  const [hidden, setHidden] = useState<Array<{ appId: number; title: string }>>([]);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+  const cov = status.coverage;
+
+  const { onStatus } = props;
+  useEffect(() => {
+    void api.hidden().then(setHidden);
+    void api.status().then(onStatus);
+  }, [onStatus]);
+
+  // Poll while enrichment runs, so progress is visible without blocking anything.
+  useEffect(() => {
+    if (!cov.running) return;
+    const t = setInterval(() => void refresh(), 1500);
+    return () => clearInterval(t);
+  }, [cov.running, refresh]);
+
+  async function sync() {
+    setBusy(true);
+    setMessage(null);
+    try {
+      const { report, status: next } = await api.sync();
+      setMessage(report.message);
+      props.onStatus(next);
+    } catch (e) {
+      setMessage(e instanceof ApiError ? e.message : 'Sync failed.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function reset() {
+    if (!window.confirm('Start over? This clears the library, feedback and hidden games on this machine.')) return;
+    props.onStatus(await api.reset());
+  }
+
+  async function unhide(appId: number) {
+    await api.unhide(appId);
+    setHidden((h) => h.filter((g) => g.appId !== appId));
+  }
+
+  const done = cov.enriched + cov.unmatched;
+  const pct = cov.total ? Math.round((done / cov.total) * 100) : 0;
+
+  return (
+    <section className="settings" aria-labelledby="settings-title">
+      <h2 id="settings-title">Library &amp; settings</h2>
+
+      <div className="panel">
+        <h3>Library</h3>
+        <p>
+          {status.mode === 'demo' ? 'Demo library' : `Steam account ${status.steamId}`} · {status.gameCount} games
+        </p>
+        {status.lastSync && (
+          <p className={status.lastSync.ok ? 'muted small' : 'notice'}>
+            Last sync {new Date(status.lastSync.at).toLocaleString()}: {status.lastSync.message}
+          </p>
+        )}
+        {message && (
+          <p role="status" className="muted small">
+            {message}
+          </p>
+        )}
+        <button type="button" className="primary" disabled={busy} onClick={() => void sync()}>
+          {busy ? 'Syncing…' : 'Sync library'}
+        </button>
+      </div>
+
+      <div className="panel">
+        <h3>Game details (IGDB)</h3>
+        {cov.providerNote && <p className="notice">{cov.providerNote}</p>}
+        <label htmlFor="cov" className="small">
+          {done} of {cov.total} looked up {cov.running && '· working in the background'}
+        </label>
+        <progress id="cov" max={cov.total || 1} value={done} aria-valuetext={`${pct}%`} />
+        <dl className="stats">
+          <div>
+            <dt>Enriched</dt>
+            <dd>{cov.enriched}</dd>
+          </div>
+          <div>
+            <dt>Not found</dt>
+            <dd>{cov.unmatched}</dd>
+          </div>
+          <div>
+            <dt>Pending</dt>
+            <dd>{cov.pending}</dd>
+          </div>
+          <div>
+            <dt>Temporary errors</dt>
+            <dd>{cov.error}</dd>
+          </div>
+        </dl>
+        <p className="muted small">The picker works while this runs; unknown games just get fewer reasons.</p>
+      </div>
+
+      <div className="panel">
+        <h3>Hidden games</h3>
+        {hidden.length === 0 ? (
+          <p className="muted">None.</p>
+        ) : (
+          <ul className="hidden-list">
+            {hidden.map((g) => (
+              <li key={g.appId}>
+                {g.title}{' '}
+                <button type="button" className="chip" onClick={() => void unhide(g.appId)}>
+                  Unhide
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
+      <div className="panel">
+        <h3>Start over</h3>
+        <p className="muted small">Leave the demo or switch accounts. Clears local data.</p>
+        <button type="button" className="ghost danger" onClick={() => void reset()}>
+          Start over
+        </button>
+      </div>
+    </section>
+  );
+}

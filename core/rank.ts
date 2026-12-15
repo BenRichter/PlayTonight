@@ -4,6 +4,8 @@ import {
   MOOD_GENRES,
   RECENCY_DAYS,
   MOOD_THEMES,
+  NOT_GAMES,
+  REENTRY_TIME_SHARE,
   REQUIRES_VERIFIED_FIT,
   TIME_BUDGET_MINUTES,
   WEIGHTS,
@@ -22,6 +24,7 @@ import type {
 
 export type ExclusionCode =
   | 'hidden'
+  | 'not_a_game'
   | 'already_shown'
   | 'no_multiplayer_evidence'
   | 'hard_to_stop'
@@ -111,6 +114,7 @@ function evaluate(
 
   // ---- Constraints (before scoring) ----
   if (facts.hidden) return 'hidden';
+  if (NOT_GAMES.has(s.appId)) return 'not_a_game';
   if (onlyInstalled && rec.installed !== true) return 'not_installed';
 
   if (mood === 'social') {
@@ -152,9 +156,15 @@ function evaluate(
     if (w > 0) {
       const stale = daysSince !== null && daysSince > RECENCY_DAYS.stale && !facts.playedRecently?.value;
       const fade = stale ? WEIGHTS.staleFamiliarity : 1;
-      if (stale) caveats.push('long_break');
-      score += w * fade;
-      reasons.push({ code: 'played_before', detail: String(minutes) });
+      // Less familiar after a long break, and getting back in eats into a short session.
+      let familiarity = w * fade;
+      if (stale) {
+        familiarity += WEIGHTS.staleReentry[tier] * REENTRY_TIME_SHARE[time];
+        caveats.push('long_break');
+      }
+      score += familiarity;
+      // Only a reason when it still counts in favour; the long-break caveat stays either way.
+      if (familiarity > 0) reasons.push({ code: 'played_before', detail: String(minutes) });
       const ach = facts.achievements?.value;
       const mastery = ach ? masteryTier(ach) : null;
       if (ach && mastery) {

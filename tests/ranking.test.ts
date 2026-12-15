@@ -265,6 +265,40 @@ describe('familiarity and last played', () => {
     expect(r2.kind === 'pick' && r2.caveatText).toContain('Last played over a year ago');
   });
 
+  it('a long break costs more on a short evening, and more for deeper progress', () => {
+    const score = (playtime: number, time: Answers['time'], days: number) =>
+      rank({
+        records: [game({ playtime, genres: ['Puzzle'], lastPlayed: secAgo(days), overrides: { easyToStop: true } })],
+        answers: ans(time, 'none', 'unwind'),
+        shown: [],
+        now: NOW,
+      }).confirmed[0]!.score;
+    // What having played adds, compared with the same game unplayed.
+    const familiarity = (playtime: number, time: Answers['time'], days = 500) =>
+      Math.round((score(playtime, time, days) - score(0, time, days)) * 100) / 100;
+    const vet = 40 * 60;
+    expect([familiarity(vet, '60'), familiarity(vet, '30'), familiarity(vet, '15')]).toEqual([0.7, 0.3, -0.1]);
+    expect(familiarity(vet, 'interruptible')).toBe(familiarity(vet, '15'));
+    expect([familiarity(6 * 60, '60'), familiarity(6 * 60, '15')]).toEqual([0.5, 0.1]);
+    // "Tried" is close to a fresh start: no re-entry cost.
+    expect(familiarity(45, '15')).toBe(familiarity(45, '60'));
+    // Without a long break the evening's length doesn't matter.
+    expect(familiarity(vet, '15', 3)).toBe(familiarity(vet, '60', 3));
+  });
+
+  it('after a long break, playtime that now counts against a game is not listed as a reason', () => {
+    const g = game({ playtime: 40 * 60, genres: ['Puzzle'], lastPlayed: secAgo(500), overrides: { easyToStop: true } });
+    const r = recommend({ records: [g], answers: ans('15', 'none', 'unwind'), shown: [], now: NOW, allowTentative: false });
+    expect(r.kind).toBe('pick');
+    if (r.kind !== 'pick') return;
+    expect(r.pick.reasons.map((x) => x.code)).not.toContain('played_before');
+    expect(r.caveatText).toContain('Last played over a year ago');
+    // With nothing else in its favour it isn't offered at all.
+    const bare = game({ playtime: 40 * 60, lastPlayed: secAgo(500), overrides: { easyToStop: false } });
+    const out = rank({ records: [bare], answers: ans('15', 'none', 'unwind'), shown: [], now: NOW });
+    expect(out.excluded.get(bare.game.appId)).toBe('nothing_in_favour');
+  });
+
   it('ignores last-played dates without a clock', () => {
     const g = game({ playtime: 40 * 60, genres: ['Puzzle'], lastPlayed: 1 });
     const r = rank({ records: [g], answers: ans('60', 'none', 'unwind'), shown: [] });
@@ -317,6 +351,16 @@ describe('feedback decay', () => {
     const freshAged = withAge(fresh, 1);
     const out = rank({ records: [old, freshAged], answers: ans('60', 'some', 'unwind'), shown: [], now: NOW });
     expect(out.confirmed[0]!.appId).toBe(old.game.appId);
+  });
+});
+
+describe('non-games', () => {
+  it('excludes known tools by App ID, however much they were used', () => {
+    const wallpaper = game({ appId: 431960, title: 'Wallpaper Engine', playtime: 3000, recent: 30 });
+    const real = game({ playtime: 10, genres: ['Puzzle'] });
+    const out = rank({ records: [wallpaper, real], answers: ans('60', 'none', 'unwind'), shown: [] });
+    expect(ids(out.confirmed)).toEqual([real.game.appId]);
+    expect(out.excluded.get(431960)).toBe('not_a_game');
   });
 });
 

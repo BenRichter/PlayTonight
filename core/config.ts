@@ -61,6 +61,13 @@ export const WEIGHTS = {
   },
   /** Multiplier on familiarity and mastery bonuses when last played more than `stale` days ago. */
   staleFamiliarity: 0.5,
+  /**
+   * Re-entry cost after a stale break, by tier: the more progress, the more to recall
+   * (where you were, builds, quests, controls). A "tried" game is close to a fresh start,
+   * so it carries none. Hours stay a coarse proxy, not a measure of complexity.
+   * Scaled by `REENTRY_TIME_SHARE`: recalling weighs most when the whole session is short.
+   */
+  staleReentry: { tried: 0, familiar: -0.4, veteran: -0.8 },
   moodGenreMatch: 1.0,
   moodThemeMatch: 0.6,
   /** Cap on total mood score so a game with many matching tags doesn't dominate. */
@@ -77,6 +84,30 @@ export const WEIGHTS = {
   userSaidEasyToStop: 0.8,
   userSaidSessionFits: 0.8,
 } as const;
+
+/** Share of `WEIGHTS.staleReentry` applied for tonight's time. */
+export const REENTRY_TIME_SHARE: Record<TimeAnswer, number> = {
+  '15': 1,
+  interruptible: 1,
+  '30': 0.5,
+  '60': 0,
+};
+
+/**
+ * Steam App IDs that are tools or software, not games. GetOwnedGames returns them like
+ * games and they rack up playtime. Matched by App ID only; edit freely. A game you
+ * just don't want is better hidden from the card.
+ */
+export const NOT_GAMES: ReadonlySet<number> = new Set([
+  431960, // Wallpaper Engine
+  250820, // SteamVR
+  993090, // Lossless Scaling
+  1905180, // OBS Studio
+  365670, // Blender
+  431730, // Aseprite
+  404790, // Godot Engine
+  629520, // Soundpad
+]);
 
 /**
  * Feedback decay. Mood/effort/good-fit feedback loses half its weight every

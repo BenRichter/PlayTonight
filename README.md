@@ -138,7 +138,7 @@ Import status, sync and hidden games live under **Library & settings**, not on t
 
 | Kind | Examples | Source | How it's used |
 | --- | --- | --- | --- |
-| **Known fact** | Owned, total playtime, played in last 2 weeks, last played date | Steam | Familiarity by tier (tried < 2 h, familiar 2–20 h, veteran ≥ 20 h; a *weak* boost, only for low/some effort), a recency boost (≤ 14 days full, ≤ 90 days half) and a smaller familiarity boost after more than a year away |
+| **Known fact** | Owned, total playtime, played in last 2 weeks, last played date | Steam | Familiarity by tier (tried < 2 h, familiar 2–20 h, veteran ≥ 20 h; a *weak* boost, only for low/some effort), a recency boost (≤ 14 days full, ≤ 90 days half) and a smaller familiarity boost after more than a year away. After such a break, getting back in costs extra on short evenings (15 min / might be interrupted full, 30 min half), more for veterans than familiar games; “tried” games carry no re-entry cost |
 | **Known fact** | Achievements unlocked, and how rare they are among all players | Steam | Mastery bonus (expert / experienced), only for low/some effort |
 | **Known fact** | Installed (fully installed per local manifest) | Steam client files | Card hint; optional “only installed” filter |
 | **Known fact** | Lists single-player / co-op / multiplayer | IGDB game modes | Hard requirement for “Play with someone” |
@@ -153,6 +153,8 @@ Hard rules:
   explicitly ask for a clearly labelled *tentative pick*. The constraint is never relaxed silently.
 - “Multiplayer” is not treated as “you can invite a friend”; such picks carry a caveat.
 - No reward for being unplayed / in the backlog. No time-to-beat.
+- Known tools that Steam lists as games (Wallpaper Engine, SteamVR, OBS…) are never picked
+  (`NOT_GAMES` in `core/config.ts`, by App ID).
 - The app never says “easy to pause”, “installed” or “a quick run” unless it knows.
 - “Too hard to stop” removes the game from interrupted sessions (and slightly lowers it for
   15/30 min) but not elsewhere. “Hide this game” removes it everywhere (undo in settings).

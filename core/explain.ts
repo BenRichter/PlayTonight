@@ -17,6 +17,10 @@ export function agoText(days: number): string {
   return `${Math.round(days / 30)} months ago`;
 }
 
+function percentText(p: number): string {
+  return `${p < 1 ? Math.round(p * 10) / 10 : Math.round(p)}%`;
+}
+
 const TIER_LABEL = { tried: 'Tried it', familiar: 'Familiar', veteran: 'Veteran' } as const;
 
 const MOOD_PHRASE: Record<MoodAnswer, string> = {
@@ -51,6 +55,11 @@ function reasonLine(r: Reason, mood: MoodAnswer): string {
       return 'Good fit on a similar evening';
     case 'good_fit_before':
       return 'You rated it a good fit';
+    case 'achievements': {
+      const [unlocked, total, rarest] = (r.detail ?? '').split('/');
+      const base = `Achievements: ${unlocked}/${total}`;
+      return rarest ? `${base}, incl. one only ${percentText(Number(rarest))} of players have` : base;
+    }
   }
 }
 

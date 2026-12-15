@@ -1,8 +1,20 @@
 // Pure derivation of recommendation signals from stored data.
 // Separates known facts (Steam, provider metadata, things the user told us),
 // inferred hints (genre/theme), and explicit unknowns.
-import { FAMILIARITY_HOURS } from './config';
-import type { EnrichmentStatus, GameRecord, PlayMode, TimeAnswer } from './types';
+import { FAMILIARITY_HOURS, MASTERY } from './config';
+import type { AchievementStats, EnrichmentStatus, GameRecord, PlayMode, TimeAnswer } from './types';
+
+export type MasteryTier = 'expert' | 'experienced';
+
+/** Mastery from achievements; null when there is nothing to say (none unlocked, or only common ones). */
+export function masteryTier(a: AchievementStats): MasteryTier | null {
+  if (a.total <= 0 || a.unlocked <= 0) return null;
+  const rarest = a.rarestPercent;
+  if (rarest !== null && rarest <= MASTERY.expertRarestPercent) return 'expert';
+  if (rarest !== null && rarest <= MASTERY.experiencedRarestPercent) return 'experienced';
+  if (a.unlocked / a.total >= MASTERY.experiencedCompletion) return 'experienced';
+  return null;
+}
 
 export type FamiliarityTier = 'tried' | 'familiar' | 'veteran';
 
@@ -32,6 +44,7 @@ export interface Signals {
     minutesPlayed: Known<number> | null;
     /** Unix seconds, from Steam. */
     lastPlayedAt: Known<number> | null;
+    achievements: Known<AchievementStats> | null;
     modes: Known<PlayMode[]> | null;
     easyToStop: Known<boolean> | null;
     minSessionMinutes: Known<number> | null;
@@ -56,6 +69,10 @@ export function deriveSignals(rec: GameRecord): Signals {
     game.playtimeForever === null ? null : { value: game.playtimeForever, source: 'steam' };
   const lastPlayedAt: Known<number> | null =
     game.lastPlayedAt ? { value: game.lastPlayedAt, source: 'steam' } : null;
+
+  const achievements: Known<AchievementStats> | null = rec.achievements
+    ? { value: rec.achievements, source: 'steam' }
+    : null;
 
   const enriched = metadata?.status === 'enriched';
   // Modes are only a fact when the provider actually lists some.
@@ -91,6 +108,7 @@ export function deriveSignals(rec: GameRecord): Signals {
       playedRecently,
       minutesPlayed,
       lastPlayedAt,
+      achievements,
       modes,
       easyToStop,
       minSessionMinutes,

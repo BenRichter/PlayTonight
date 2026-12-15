@@ -12,6 +12,7 @@ export function Settings(props: { status: AppStatus; onStatus: (s: AppStatus) =>
   const [message, setMessage] = useState<string | null>(null);
   const [syncing, setSyncing] = useState(false);
   const cov = status.coverage;
+  const ach = status.achievements;
 
   const { onStatus } = props;
   useEffect(() => {
@@ -21,10 +22,10 @@ export function Settings(props: { status: AppStatus; onStatus: (s: AppStatus) =>
 
   // Poll while enrichment runs, so progress is visible without blocking anything.
   useEffect(() => {
-    if (!cov.running) return;
+    if (!cov.running && !ach.running) return;
     const t = setInterval(() => void refresh(), 1500);
     return () => clearInterval(t);
-  }, [cov.running, refresh]);
+  }, [cov.running, ach.running, refresh]);
 
   async function sync() {
     setBusy(true);
@@ -143,6 +144,31 @@ export function Settings(props: { status: AppStatus; onStatus: (s: AppStatus) =>
             Retry {cov.unmatched + cov.error} lookup{cov.unmatched + cov.error === 1 ? '' : 's'} now
           </button>
         )}
+      </div>
+
+      <div className="panel">
+        <h3>Achievements (Steam)</h3>
+        {ach.note && <p className="notice">{ach.note}</p>}
+        {ach.available || ach.played > 0 ? (
+          <>
+            <label htmlFor="ach" className="small">
+              {ach.checked} of {ach.played} played games checked {ach.running && '· working in the background'}
+            </label>
+            <progress id="ach" max={ach.played || 1} value={ach.checked} />
+            <p className="small">
+              {ach.withAchievements} with achievements
+              {ach.errors > 0 ? ` · ${ach.errors} to retry later` : ''}
+              {status.mode === 'demo' ? ' (demo data)' : ''}.
+            </p>
+          </>
+        ) : (
+          <p className="muted">Not available without a Steam API key.</p>
+        )}
+        <p className="muted small">
+          Which achievements you have, and how many players have each one, tell how far you've got in a game compared
+          with everyone else. On a "no learning" evening, games you're good at rank a little higher. Only played games
+          are checked, and again whenever you've played them since.
+        </p>
       </div>
 
       <div className="panel">

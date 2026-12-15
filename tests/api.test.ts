@@ -8,6 +8,7 @@ import { createApi } from '../server/app';
 import { CredentialStore } from '../server/credentials';
 import { FixtureInstallSource } from '../server/installed';
 import type { LibraryProvider } from '../server/steam';
+import { AchievementWorker, FixtureAchievementProvider } from '../server/achievements';
 import { EnrichmentWorker } from '../server/enrichment';
 import { FixtureMetadataProvider } from '../server/igdb';
 import { FixtureLibraryProvider } from '../server/steam';
@@ -18,6 +19,7 @@ const fixtures = join(import.meta.dirname, '..', 'fixtures');
 let server: Server;
 let base: string;
 let worker: EnrichmentWorker;
+let achievements: AchievementWorker;
 let store: Store;
 let credentials: CredentialStore;
 const steamKeysUsed: string[] = [];
@@ -32,9 +34,12 @@ const STEAM_KEY = 'ABCDEF0123456789ABCDEF0123456789';
 beforeEach(async () => {
   store = new Store();
   worker = new EnrichmentWorker(store, null);
+  achievements = new AchievementWorker(store, null, { delayMs: 0 });
   credentials = new CredentialStore(null, { twitchClientSecret: 'fromenv0123456789abcdef' });
   steamKeysUsed.length = 0;
   const api = createApi({
+    achievements,
+    demoAchievements: new FixtureAchievementProvider(join(fixtures, 'demo-achievements.json')),
     store,
     worker,
     credentials,
@@ -54,7 +59,9 @@ beforeEach(async () => {
 
 afterEach(async () => {
   worker.stop();
+  achievements.stop();
   await worker.idle();
+  await achievements.idle();
   server.close();
 });
 
@@ -92,6 +99,9 @@ describe('demo flow without any credentials', () => {
     await worker.idle();
     const cov = ((await (await fetch(base + '/api/status')).json()) as AppStatus).coverage;
     expect(cov).toMatchObject({ total: 22, enriched: 20, unmatched: 2, pending: 0 });
+    await achievements.idle();
+    const ach = ((await (await fetch(base + '/api/status')).json()) as AppStatus).achievements;
+    expect(ach).toMatchObject({ played: 16, checked: 16, withAchievements: 15, available: true });
 
     // Another pick never repeats within a round, and the round ends.
     const r = await round({ time: '60', effort: 'some', mood: 'absorbed' });

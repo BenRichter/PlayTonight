@@ -2,6 +2,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { recommend } from '../core/recommend';
 import type { Answers, AppStatus, FeedbackKind, PlayMode } from '../core/types';
+import { AchievementWorker, type AchievementProvider } from './achievements';
 import { CredentialError, type CredentialKey, type CredentialStore } from './credentials';
 import type { EnrichmentWorker } from './enrichment';
 import { previewImages } from './images';
@@ -23,6 +24,10 @@ export interface AppDeps {
   credentials: CredentialStore;
   makeSteam: (apiKey: string) => LibraryProvider;
   makeIgdb: (clientId: string, clientSecret: string) => MetadataProvider;
+  /** Steam achievements. Without these, achievements are simply not used. */
+  achievements?: AchievementWorker;
+  demoAchievements?: AchievementProvider;
+  makeAchievements?: (apiKey: string, steamId: string) => AchievementProvider;
   now?: () => Date;
 }
 
@@ -106,6 +111,7 @@ function send(res: ServerResponse, status: number, body: unknown): void {
 
 export function createApi(deps: AppDeps) {
   const { store, worker } = deps;
+  const achievements = deps.achievements ?? new AchievementWorker(store, null);
   const now = deps.now ?? (() => new Date());
 
   const mode = () => (store.getSetting('mode') as AppStatus['mode'] | null) ?? 'none';
@@ -138,6 +144,18 @@ export function createApi(deps: AppDeps) {
         'IGDB credentials are not configured, so genres and modes are unknown. Recommendations still work from Steam data and your feedback.',
       );
     worker.start();
+    activateAchievements();
+  }
+
+  function activateAchievements(): void {
+    const m = mode();
+    const key = creds.get('steamApiKey');
+    const steamId = store.getSetting('steamId');
+    if (m === 'demo') achievements.setProvider(deps.demoAchievements ?? null);
+    else if (m === 'steam' && key && steamId && deps.makeAchievements)
+      achievements.setProvider(deps.makeAchievements(key, steamId));
+    else achievements.setProvider(null);
+    achievements.start();
   }
 
   async function installScan(): Promise<InstallScan | null> {
@@ -164,6 +182,7 @@ export function createApi(deps: AppDeps) {
       gameCount: store.countGames(),
       lastSync: store.lastSync(),
       coverage: worker.coverage(),
+      achievements: achievements.report(),
       steamKeyConfigured: steamLibrary() !== null,
       igdbConfigured: igdb() !== null,
       credentials: creds.sources(),
@@ -177,6 +196,7 @@ export function createApi(deps: AppDeps) {
     if (!provider) throw new HttpError(409, 'No Steam API key configured. Add one under Library → API keys.');
     const report = await syncLibrary(store, provider, store.getSetting('steamId') ?? 'demo', now);
     worker.start();
+    achievements.start();
     return report;
   }
 
@@ -211,6 +231,7 @@ export function createApi(deps: AppDeps) {
 
     'POST /api/reset': async () => {
       worker.setProvider(null, null);
+      achievements.setProvider(null);
       store.resetAll();
       return await status();
     },
@@ -290,6 +311,7 @@ export function createApi(deps: AppDeps) {
         throw e;
       }
       leaveDemoIfKeyed();
+      if ('steamApiKey' in patch && mode() === 'steam') activateAchievements();
       const twitchChanged = 'twitchClientId' in patch || 'twitchClientSecret' in patch;
       if (twitchChanged && mode() === 'steam') activateProvider();
       return await status();
@@ -308,6 +330,7 @@ export function createApi(deps: AppDeps) {
   function leaveDemoIfKeyed(): void {
     if (mode() !== 'demo' || !steamLibrary()) return;
     worker.setProvider(null, null);
+    achievements.setProvider(null);
     store.resetAll();
   }
 

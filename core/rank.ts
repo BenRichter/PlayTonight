@@ -8,7 +8,7 @@ import {
   TIME_BUDGET_MINUTES,
   WEIGHTS,
 } from './config';
-import { deriveSignals, familiarityTier, type Signals } from './signals';
+import { deriveSignals, familiarityTier, masteryTier, type Signals } from './signals';
 import type {
   Answers,
   CaveatCode,
@@ -148,15 +148,19 @@ function evaluate(
       ? Math.max(0, Math.floor((now / 1000 - facts.lastPlayedAt.value) / 86_400))
       : null;
   if (tier) {
-    let w: number = WEIGHTS.familiarity[tier][effort];
+    const w: number = WEIGHTS.familiarity[tier][effort];
     if (w > 0) {
       const stale = daysSince !== null && daysSince > RECENCY_DAYS.stale && !facts.playedRecently?.value;
-      if (stale) {
-        w *= WEIGHTS.staleFamiliarity;
-        caveats.push('long_break');
-      }
-      score += w;
+      const fade = stale ? WEIGHTS.staleFamiliarity : 1;
+      if (stale) caveats.push('long_break');
+      score += w * fade;
       reasons.push({ code: 'played_before', detail: String(minutes) });
+      const ach = facts.achievements?.value;
+      const mastery = ach ? masteryTier(ach) : null;
+      if (ach && mastery) {
+        score += WEIGHTS.mastery[mastery][effort] * fade;
+        reasons.push({ code: 'achievements', detail: `${ach.unlocked}/${ach.total}/${ach.rarestPercent ?? ''}` });
+      }
       const dateIsRecent = daysSince !== null && daysSince <= RECENCY_DAYS.recent;
       if (dateIsRecent || facts.playedRecently?.value) {
         score += WEIGHTS.recentPlay[effort];

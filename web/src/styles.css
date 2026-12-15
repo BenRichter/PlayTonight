@@ -29,7 +29,6 @@ body {
   background:
     radial-gradient(ellipse 120% 60% at 50% 0%, rgba(42, 71, 94, 0.55), transparent 70%),
     linear-gradient(180deg, var(--bg) 0%, #121a24 100%);
-  background-attachment: fixed;
 }
 
 /* ---- Top bar ---- */
@@ -47,7 +46,7 @@ body {
   font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; font-size: 0.95rem;
   color: var(--text); border-bottom: 3px solid transparent;
 }
-.tab:hover { color: var(--heading); }
+.tab:hover:not(:disabled) { color: var(--heading); background: none; }
 .tab.active { color: var(--link); border-bottom-color: var(--link); }
 
 /* ---- Layout & type ---- */
@@ -146,6 +145,17 @@ label { color: var(--text); }
   background: rgba(227, 179, 65, 0.1); color: var(--text);
 }
 .notice.error { border-color: var(--error); background: rgba(229, 72, 77, 0.12); }
+
+/* ---- Keys ---- */
+label { display: block; margin-top: 0.5rem; }
+h4 { margin: 1.1rem 0 0.25rem; color: var(--heading); font-size: 0.95rem; }
+code { font-family: ui-monospace, 'SFMono-Regular', Menlo, monospace; font-size: 0.85em; background: rgba(0, 0, 0, 0.3); padding: 0.05rem 0.3rem; border-radius: 2px; }
+.inline { display: flex; gap: 0.5rem; align-items: center; }
+.inline input { flex: 1; }
+.ok { color: #a4d007; }
+.actions.tight { margin-top: 0.4rem; }
+.key-form + h4 { margin-top: 1.4rem; }
+.setup .panel form { margin-top: 0.5rem; }
 
 /* ---- Setup & settings ---- */
 .setup-options { display: grid; gap: 1rem; margin-top: 1.5rem; }

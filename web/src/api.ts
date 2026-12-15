@@ -12,8 +12,8 @@ export class ApiError extends Error {
 async function call<T>(method: 'GET' | 'POST', path: string, body?: unknown): Promise<T> {
   const res = await fetch(path, {
     method,
-    headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
-    body: body === undefined ? undefined : JSON.stringify(body),
+    headers: method === 'POST' ? { 'Content-Type': 'application/json' } : undefined,
+    body: method === 'POST' ? JSON.stringify(body ?? {}) : undefined,
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new ApiError(res.status, (data as { error?: string }).error ?? `HTTP ${res.status}`);
@@ -33,6 +33,8 @@ export const api = {
   facts: (body: { appId: number; easyToStop?: boolean; minSessionMinutes?: number }) =>
     call<{ ok: true }>('POST', '/api/facts', body),
   retryLookups: () => call<{ queued: number; status: AppStatus }>('POST', '/api/enrichment/retry'),
+  setCredentials: (patch: Partial<Record<'steamApiKey' | 'twitchClientId' | 'twitchClientSecret', string | null>>) =>
+    call<AppStatus>('POST', '/api/credentials', patch),
   hidden: () => call<Array<{ appId: number; title: string }>>('GET', '/api/hidden'),
   unhide: (appId: number) => call<{ ok: true }>('POST', '/api/unhide', { appId }),
 };

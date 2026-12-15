@@ -152,4 +152,6 @@ export interface AppStatus {
   coverage: CoverageReport;
   steamKeyConfigured: boolean;
   igdbConfigured: boolean;
+  /** Where each key comes from. Values are never exposed. */
+  credentials: Record<'steamApiKey' | 'twitchClientId' | 'twitchClientSecret', 'env' | 'app' | 'none'>;
 }

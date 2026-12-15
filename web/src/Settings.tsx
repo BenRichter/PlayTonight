@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { AppStatus } from '../../core/types';
 import { api, ApiError } from './api';
+import { SteamKeyForm, TwitchKeyForm } from './Credentials';
 
 export function Settings(props: { status: AppStatus; onStatus: (s: AppStatus) => void; refresh: () => Promise<void> }) {
   const { status, refresh } = props;
@@ -123,6 +124,18 @@ export function Settings(props: { status: AppStatus; onStatus: (s: AppStatus) =>
       </div>
 
       <div className="panel">
+        <h3>API keys</h3>
+        <p className="muted small">
+          Kept by the local server only (<code>data/secrets.json</code>, readable by your user only). The browser can set
+          or remove them but never read them back.
+        </p>
+        <h4>Steam</h4>
+        <SteamKeyForm status={status} onStatus={props.onStatus} />
+        <h4>IGDB (via Twitch)</h4>
+        <TwitchKeyForm status={status} onStatus={props.onStatus} />
+      </div>
+
+      <div className="panel">
         <h3>Hidden games</h3>
         {hidden.length === 0 ? (
           <p className="muted">None.</p>
@@ -142,7 +155,7 @@ export function Settings(props: { status: AppStatus; onStatus: (s: AppStatus) =>
 
       <div className="panel">
         <h3>Start over</h3>
-        <p className="muted small">Leave the demo or switch accounts. Clears local data.</p>
+        <p className="muted small">Leave the demo or switch accounts. Clears library, feedback and hidden games; API keys are kept.</p>
         <button type="button" className="ghost danger" onClick={() => void reset()}>
           Start over
         </button>

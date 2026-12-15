@@ -263,6 +263,9 @@ describe('familiarity and last played', () => {
     const old = game({ playtime: 40 * 60, genres: ['Puzzle'], lastPlayed: secAgo(500) });
     const r2 = recommend({ records: [old], answers: ans('60', 'none', 'unwind'), shown: [], now: NOW, allowTentative: false });
     expect(r2.kind === 'pick' && r2.caveatText).toContain('Last played over a year ago');
+    const ancient = game({ playtime: 40 * 60, genres: ['Puzzle'], lastPlayed: secAgo(3 * 365 + 10) });
+    const r3 = recommend({ records: [ancient], answers: ans('60', 'none', 'unwind'), shown: [], now: NOW, allowTentative: false });
+    expect(r3.kind === 'pick' && r3.caveatText).toContain('Last played over 3 years ago');
   });
 
   it('ignores last-played dates without a clock', () => {

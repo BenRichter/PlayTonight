@@ -251,6 +251,8 @@ function evaluate(
   else if (s.metadataStatus !== 'enriched') caveats.push('no_metadata');
   if (!verified) caveats.unshift('tentative');
 
+  const stats = facts.achievements?.value;
+
   return {
     verified,
     pick: {
@@ -262,6 +264,7 @@ function evaluate(
       caveats,
       tentative: !verified,
       installed: rec.installed ?? null,
+      achievements: stats && stats.unlocked > 0 ? { unlocked: stats.unlocked, total: stats.total } : null,
       askEasyToStop: !facts.easyToStop,
       askSessionLength: !facts.minSessionMinutes && (time === '15' || time === '30'),
       ...(caveats.includes('long_break') && daysSince !== null ? { daysSinceLastPlayed: daysSince } : {}),

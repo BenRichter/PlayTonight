@@ -130,6 +130,8 @@ export interface Pick {
   tentative: boolean;
   /** Known install state, or null when the local Steam client couldn't be read. */
   installed: boolean | null;
+  /** My unlocks, shown as a neutral badge whether or not they counted; null when none or unknown. */
+  achievements: { unlocked: number; total: number } | null;
   /** True when the card should offer a one-tap "Easy to stop?" correction. */
   askEasyToStop: boolean;
   /** True when the card should offer a one-tap session-length correction. */

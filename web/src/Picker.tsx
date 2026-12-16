@@ -321,6 +321,11 @@ function PickCard(props: {
             {pick.installed === true && <span className="badge installed">Installed</span>}
             {pick.installed === false && <span className="badge muted-badge">Not installed</span>}
             {pick.mode && <span className="badge">{MODE_LABEL[pick.mode]}</span>}
+            {pick.achievements && (
+              <span className="badge">
+                Achievements {pick.achievements.unlocked}/{pick.achievements.total}
+              </span>
+            )}
           </p>
         </div>
       </div>

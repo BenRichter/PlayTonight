@@ -175,6 +175,8 @@ Hard rules:
   10% of players have, **experienced** at ≤ 30% or with half of all achievements (`MASTERY` in `config.ts`).
   On “no learning” / “some focus” evenings this adds a small bonus on top of familiarity; the card says
   e.g. “Achievements: 30/40, incl. one only 4% of players have”.
+- Any game with at least one unlock also gets a neutral “Achievements 12/40” badge on the card, whatever
+  you answered. It's information only and doesn't affect the ranking.
 - One game at a time, ~3 per second. A private profile (“Game details” not public) stops the
   checks with a note in *Library*; failed checks back off and keep earlier numbers.
 

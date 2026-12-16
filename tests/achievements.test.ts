@@ -159,4 +159,20 @@ describe('mastery in the ranking', () => {
     const r = recommend({ records: [g], answers: ans('60', 'none', 'unwind'), shown: [], allowTentative: false });
     expect(r.kind === 'pick' && r.reasonText).toContain('Achievements: 6/10');
   });
+
+  it('always passes unlocked achievements to the card, without making them a reason', () => {
+    const g = game({ playtime: 600, genres: ['Puzzle'] });
+    const first = (a: AchievementStats | null, effort: 'none' | 'learn') =>
+      rank({ records: [withAch(g, a)], answers: ans('60', effort, 'unwind'), shown: [] }).confirmed[0]!;
+
+    const common = { total: 40, unlocked: 12, rarestPercent: 60 };
+    for (const effort of ['none', 'learn'] as const) {
+      const pick = first(common, effort);
+      expect(pick.achievements).toEqual({ unlocked: 12, total: 40 });
+      expect(pick.reasons.some((r) => r.code === 'achievements')).toBe(false);
+      expect(pick.score).toBe(first(null, effort).score); // the badge never affects the ranking
+    }
+    expect(first({ total: 40, unlocked: 0, rarestPercent: null }, 'none').achievements).toBeNull();
+    expect(first(null, 'none').achievements).toBeNull();
+  });
 });

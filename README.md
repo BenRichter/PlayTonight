@@ -43,7 +43,8 @@ npm run check
 1. **Steam Web API key:** https://steamcommunity.com/dev/apikey (needs Steam Guard and a
    non-limited account; enter `localhost` as domain).
 2. **SteamID64:** shown on https://store.steampowered.com/account/ (“Steam-ID: 7656119…”).
-3. **Privacy:** Steam profile → Privacy settings → *Game details: Public*.
+3. **Privacy:** Steam Profile > Edit > [Privacy Settings](https://steamcommunity.com/my/edit/settings?snr=100601___) >
+   Game details: "Public".
 4. *Optional, for genres/modes:* a Twitch application at https://dev.twitch.tv/console/apps
    (free Twitch account with 2FA; redirect URL `http://localhost` → *Add*; category *Application
    Integration*; **Client Type: Confidential**, otherwise there is no secret) → *Manage* →

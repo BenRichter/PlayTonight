@@ -1,4 +1,7 @@
-// Links to a game's Steam pages. Built from the App ID only.
+// Links to Steam pages. Game links are built from the App ID only.
+
+/** Privacy settings of whoever is signed in to Steam in the browser ("Game details" is set there). */
+export const STEAM_PRIVACY_SETTINGS = 'https://steamcommunity.com/my/edit/settings?snr=100601___';
 
 /** Opens the game's page in the local Steam client's library (Play / Install button there). */
 export function steamClientLink(appId: number): string {

@@ -121,6 +121,7 @@ export class AchievementWorker {
   private running: Promise<void> | null = null;
   private generation = 0;
   private note: string | null = null;
+  private privateProfile = false;
   private readonly delayMs: number;
   private readonly baseBackoffMs: number;
   private readonly maxBackoffMs: number;
@@ -144,11 +145,18 @@ export class AchievementWorker {
   setProvider(provider: AchievementProvider | null, note: string | null = null): void {
     this.provider = provider;
     this.note = note;
+    this.privateProfile = false;
     this.generation++;
   }
 
   report(): AchievementReport {
-    return { ...this.store.achievementCoverage(), running: this.running !== null, available: this.provider !== null, note: this.note };
+    return {
+      ...this.store.achievementCoverage(),
+      running: this.running !== null,
+      available: this.provider !== null,
+      privateProfile: this.privateProfile,
+      note: this.note,
+    };
   }
 
   start(): void {
@@ -180,12 +188,13 @@ export class AchievementWorker {
         if (gen !== this.generation) return;
         if (r.kind === 'private') {
           this.store.markAchievementsRetry(appId, 'private', null, this.now() + this.privateRecheckMs, at);
-          this.note =
-            "Steam doesn't show your achievements. Set Steam → Privacy Settings → Game details to Public, then sync again.";
+          this.note = null;
+          this.privateProfile = true; // the client shows how to fix it, with a link
           return; // the whole profile is private: don't hammer every game
         }
         this.store.saveAchievements(appId, r.kind === 'ok' ? r.stats : null, at);
         this.note = null;
+        this.privateProfile = false;
         failures = 0;
       } catch (e) {
         if (gen !== this.generation) return;
@@ -198,6 +207,7 @@ export class AchievementWorker {
         // Permanent errors (bad key) or Steam being down: stop; the next sync or restart resumes.
         if (!temporary || ++failures >= 3) {
           this.note = `Achievements could not be loaded: ${msg}.`;
+          this.privateProfile = false;
           return;
         }
       }

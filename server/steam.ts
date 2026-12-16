@@ -100,7 +100,7 @@ export function normalizeSteamGames(resp: SteamOwnedGamesResponse): IncomingGame
 
 const EMPTY_MESSAGE =
   "Steam returned no visible games. That usually means the profile's game details aren't public " +
-  '(Steam → Privacy Settings → Game details: Public), not that the account owns nothing.';
+  '(set Steam Profile > Edit > Privacy Settings > Game details to "Public"), not that the account owns nothing.';
 
 /**
  * Explicit "Sync library". Upserts by App ID; a failed or empty response

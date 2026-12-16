@@ -105,12 +105,17 @@ describe('achievement worker', () => {
     expect(calls).toHaveLength(3);
   });
 
-  it('stops on a private profile and explains how to fix it', async () => {
+  it('stops on a private profile and reports it', async () => {
     const { calls, worker } = setup({ fetch: async () => ({ kind: 'private' }) });
     worker.start();
     await worker.idle();
     expect(calls).toHaveLength(1);
-    expect(worker.report().note).toMatch(/Game details to Public/);
+    expect(worker.report()).toMatchObject({ privateProfile: true, note: null });
+
+    worker.setProvider(provider);
+    worker.start();
+    await worker.idle();
+    expect(worker.report().privateProfile).toBe(false); // gone once Steam answers again
   });
 
   it('keeps earlier numbers when a re-check fails', async () => {

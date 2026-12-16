@@ -179,6 +179,8 @@ export interface AchievementReport {
   errors: number;
   running: boolean;
   available: boolean;
+  /** Steam hides the achievements because the profile's game details aren't public. */
+  privateProfile: boolean;
   note: string | null;
 }
 

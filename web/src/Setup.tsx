@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import type { AppStatus } from '../../core/types';
 import { api, ApiError } from './api';
 import { SteamKeyForm } from './Credentials';
+import { STEAM_PRIVACY_SETTINGS } from './links';
 
 export function Setup({ status, onDone }: { status: AppStatus; onDone: (s: AppStatus) => void }) {
   const [steamId, setSteamId] = useState(status.steamId ?? '');
@@ -68,7 +69,11 @@ export function Setup({ status, onDone }: { status: AppStatus; onDone: (s: AppSt
               <a href="https://store.steampowered.com/account/" target="_blank" rel="noreferrer">
                 your Steam account page
               </a>
-              . Profile → Privacy → Game details must be <strong>Public</strong>. Nothing to tag or pick first.
+              . Steam Profile &gt; Edit &gt;{' '}
+              <a href={STEAM_PRIVACY_SETTINGS} target="_blank" rel="noreferrer">
+                Privacy Settings
+              </a>{' '}
+              &gt; Game details must be "Public". Nothing to tag or pick first.
             </p>
             <button
               type="submit"

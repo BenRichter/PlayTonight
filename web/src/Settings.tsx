@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { AppStatus } from '../../core/types';
 import { api, ApiError } from './api';
 import { SteamKeyForm, TwitchKeyForm } from './Credentials';
+import { STEAM_PRIVACY_SETTINGS } from './links';
 
 const SYNC_MIN_MS = 3000;
 
@@ -148,6 +149,15 @@ export function Settings(props: { status: AppStatus; onStatus: (s: AppStatus) =>
 
       <div className="panel">
         <h3>Achievements (Steam)</h3>
+        {ach.privateProfile && (
+          <p className="notice">
+            Steam doesn't show your achievements. Set Steam Profile &gt; Edit &gt;{' '}
+            <a href={STEAM_PRIVACY_SETTINGS} target="_blank" rel="noreferrer">
+              Privacy Settings
+            </a>{' '}
+            &gt; Game details to "Public", then sync again.
+          </p>
+        )}
         {ach.note && <p className="notice">{ach.note}</p>}
         {ach.available || ach.played > 0 ? (
           <>

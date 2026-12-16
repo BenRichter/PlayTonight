@@ -384,7 +384,7 @@ export class Store {
     return Number(this.db.prepare('SELECT attempts FROM achievements WHERE app_id = ?').get(appId)?.attempts ?? 0);
   }
 
-  achievementCoverage(): Omit<AchievementReport, 'running' | 'available' | 'note'> {
+  achievementCoverage(): Omit<AchievementReport, 'running' | 'available' | 'privateProfile' | 'note'> {
     const r = this.db
       .prepare(
         `SELECT COUNT(*) AS played,
